@@ -30,6 +30,7 @@ WORK_TIMEOUT = 45 * 60
 REVIEW_TIMEOUT = 15 * 60
 GIT_TIMEOUT = 300  # large repositories on a shared disk
 PUSH_TIMEOUT = 600  # pre-push hooks may run tests
+STOP_TIMEOUT = 30  # agents are killed at once; the web client waits 60 seconds
 MAX_DIFF = 80_000  # characters shown to the reviewer, who can also read the files
 MAX_NOTES = 60  # lines of project memory kept
 
@@ -628,7 +629,7 @@ async def stop(batch):
     worker = workers.get(batch.id)
     if worker:
         worker.cancel()
-        await asyncio.wait([worker], timeout=30)
+        await asyncio.wait([worker], timeout=STOP_TIMEOUT)
 
 
 async def publish(project):

@@ -59,6 +59,10 @@ et au cache commun, avec accès réseau. Ce n'est pas une isolation : utiliser d
 dépôts de confiance, sans secret de production. Les commits intermédiaires ne
 lancent pas les hooks Git. Les hooks de push et la CI restent actifs.
 
+Une copie neuve n'a pas les dépendances : l'agent les installe. Pour un registre
+privé, mettre un jeton en lecture seule dans `~/.npmrc` du serveur. Sans lui, les
+tests locaux ne se lancent pas et l'agent le signale.
+
 La mémoire commune (60 lignes) est donnée à chaque agent et se modifie dans
 l'onglet. Un redémarrage arrête le travail en cours, à relancer d'un clic.
 

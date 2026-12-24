@@ -47,6 +47,7 @@ QUOTA = re.compile(
     r"out of (extra )?(usage|credits)|quota",
     re.I,
 )
+ANSWER = "answer.json"
 SECRETS = (
     "CAO_AUTH_LOCAL_TOKEN",
     "ANTHROPIC_API_KEY",
@@ -174,14 +175,16 @@ def claude_command(schema, write):
     return command + ["--permission-mode", "dontAsk", "--tools", "Read,Grep,Glob"]
 
 
-def codex_command(schema_file, answer_file, cwd, write):
+def codex_command(schema, scratch, cwd, write):
+    schema_file = Path(scratch) / "schema.json"
+    schema_file.write_text(json.dumps(schema))
     command = ["codex", "exec", "--json", "--ephemeral", "--skip-git-repo-check", "-C", str(cwd)]
     command += ["-c", 'approval_policy="never"', "-s", "workspace-write" if write else "read-only"]
     if write:
         roots = json.dumps([str(WORK / "cache")])
         command += ["-c", "sandbox_workspace_write.network_access=true"]
         command += ["-c", f"sandbox_workspace_write.writable_roots={roots}"]
-    return command + ["--output-schema", str(schema_file), "-o", str(answer_file), "-"]
+    return command + ["--output-schema", str(schema_file), "-o", str(Path(scratch) / ANSWER), "-"]
 
 
 def read_claude(out, code):
@@ -233,11 +236,9 @@ def read_codex(out, answer, code):
 async def run(account, cwd, prompt, schema, write, timeout):
     """One CLI process. Returns (answer, tokens); the process group never outlives it."""
     with tempfile.TemporaryDirectory(prefix="cao-agent-") as scratch:
-        answer_file = Path(scratch) / "answer.json"
+        answer_file = Path(scratch) / ANSWER
         if account.provider == "codex":
-            schema_file = Path(scratch) / "schema.json"
-            schema_file.write_text(json.dumps(schema))
-            command = codex_command(schema_file, answer_file, cwd, write)
+            command = codex_command(schema, scratch, cwd, write)
         else:
             command = claude_command(schema, write)
         try:
