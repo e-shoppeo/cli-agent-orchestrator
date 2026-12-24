@@ -71,6 +71,13 @@ ALLOWED_UNCONFIRMED: Dict[Tuple[str, str], str] = {
     ("services/terminal_service.py", "exit_terminal_cli"): (
         "Teardown. A swallowed Enter costs nothing: the caller kills the pane next."
     ),
+    ("services/personal_relay.py", "_look"): (
+        "Sent again 20 seconds later for as long as the conversation stays stopped."
+    ),
+    ("services/personal_relay.py", "_move"): (
+        "The text stays in the manager's composer, where its operator is reading; the "
+        "scheduled message also makes it look at the shared memory again."
+    ),
     ("api/main.py", "send_terminal_input"): (
         "KNOWN GAP, tracked separately: POST /terminals/{id}/input returns success "
         "when the paste was sent, with no proof the Enter landed. Nothing in CAO "

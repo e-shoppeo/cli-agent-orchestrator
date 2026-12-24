@@ -483,7 +483,7 @@ def test_a_numbered_brief_echoed_above_an_idle_box_is_not_a_dialog(mock_backend)
 def test_the_three_exclusion_patterns_are_unchanged():
     from cli_agent_orchestrator.providers import claude_code as mod
 
-    assert mod.TRUST_PROMPT_PATTERN == r"Yes, I trust this folder"
+    assert mod.TRUST_PROMPT_PATTERN == r"Yes, I trust this (?:folder|repository)"
     assert mod.BYPASS_PROMPT_PATTERN == r"Yes, I accept"
     assert mod.MODEL_UPGRADE_PROMPT_PATTERN == r"Newer \S+ model available"
 

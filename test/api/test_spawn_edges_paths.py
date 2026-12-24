@@ -37,6 +37,7 @@ EXPECTED_SITES: Dict[str, str] = {
     "cli_agent_orchestrator/services/agent_step.py::run_agent_step": "3a/3c/6a/6b (forwards)",
     "cli_agent_orchestrator/services/session_service.py::create_session": "1/1c/4b/8 (forwards)",
     "cli_agent_orchestrator/services/flow_service.py::execute_flow": "7 scheduled flow",
+    "cli_agent_orchestrator/services/personal_chefs.py::open_chef": "2 operator opens a manager",
     "cli_agent_orchestrator/services/workflow_service.py::_collect_structured_output": (
         "6a YAML reprompt"
     ),

@@ -338,7 +338,8 @@ _REVIEW_ANSWERS_CHOICES_BOTTOM_ROWS = 6
 # The rule a NAMED session draws as the last row under a dialog, e.g. "──────── my-session ─"
 # (claude_code_896_herdr_named_session_*.txt). A plain rule has no text in it.
 _SESSION_NAME_RULE_PATTERN = re.compile(r"^[ \t]*─{8,}[ \t]+\S(?:.*\S)?[ \t]+─+[ \t]*$")
-TRUST_PROMPT_PATTERN = r"Yes, I trust this folder"  # Workspace trust dialog
+# Workspace trust dialog; a Git checkout says "repository" since 2.1.358.
+TRUST_PROMPT_PATTERN = r"Yes, I trust this (?:folder|repository)"
 BYPASS_PROMPT_PATTERN = r"Yes, I accept"  # Bypass permissions confirmation dialog
 # Claude Code's startup banner. A resumed session is ready on it; on a fresh launch it
 # only starts the startup handler's idle-gap clock (see _handle_startup_prompts).
@@ -1758,7 +1759,7 @@ class ClaudeCodeProvider(BaseProvider):
                 # so we remain compatible with both layouts. The prompt's prior
                 # rendering can remain in scrollback, hence rfind rather than
                 # examining the first occurrence.
-                trust_pos = clean_output.rfind("Yes, I trust this folder")
+                trust_pos = clean_output.rfind("Yes, I trust this ")
                 line_start = clean_output.rfind("\n", 0, trust_pos) + 1
                 line_end = clean_output.find("\n", trust_pos)
                 if line_end == -1:
@@ -1995,6 +1996,19 @@ class ClaudeCodeProvider(BaseProvider):
 
         self._initialized = True
         return True
+
+    async def relaunch(
+        self, session_id: str, model: Optional[str], allowed_tools: Optional[List[str]]
+    ) -> None:
+        """Start the CLI again in this pane, back at its shell, on a new conversation."""
+        self._resume_session_id = None
+        self._session_id = session_id
+        # An instance rebuilt after a server restart knows neither of these.
+        self._model = self._model or model
+        if self._allowed_tools is None:
+            self._allowed_tools = allowed_tools
+        self._initialized = False
+        await self.initialize()
 
     def _busy_with_evidence_of_real_work(self) -> bool:
         """At the readiness deadline: is this a working supervisor, not a failed start?

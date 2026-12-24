@@ -2708,7 +2708,10 @@ async def create_terminal(
         memory_pack = check_memory_pack(memory_pack)
     state = _EphemeralLaunchState()
     try:
-        return await _create_terminal_unguarded(
+        from cli_agent_orchestrator.services import personal_relay
+
+        create = functools.partial(
+            _create_terminal_unguarded,
             provider=provider,
             agent_profile=agent_profile,
             session_name=session_name,
@@ -2743,6 +2746,7 @@ async def create_terminal(
             lineage_run_id=lineage_run_id,
             ephemeral_state=state,
         )
+        return await personal_relay.launch(provider, create)
     except BaseException as exc:
         if state.bound_terminal_id is None:
             if claim_id is not None:

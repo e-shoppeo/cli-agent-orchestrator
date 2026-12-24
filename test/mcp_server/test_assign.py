@@ -4,6 +4,7 @@ import os
 from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
 
 from cli_agent_orchestrator.constants import API_BASE_URL
 from cli_agent_orchestrator.mcp_server.server import _build_assign_description
@@ -841,6 +842,19 @@ class TestAssignSenderIdInjection:
         assert result["success"] is False
         assert result["terminal_id"] is None
         assert "Assignment failed" in result["message"]
+
+    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    def test_assign_gives_the_reason_sent_by_the_server(self, mock_create):
+        from cli_agent_orchestrator.utils.orchestration import _assign_impl
+
+        response = requests.Response()
+        response.status_code, response._content = 404, b'{"detail": "Essayez dev-codex."}'
+        mock_create.side_effect = requests.HTTPError("404 Client Error", response=response)
+
+        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+            result = _assign_impl("developer", "Analyze the logs")
+
+        assert result["message"] == "Assignment failed: Essayez dev-codex."
 
     @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
     @patch("cli_agent_orchestrator.utils.orchestration.ENABLE_SENDER_ID_INJECTION", True)

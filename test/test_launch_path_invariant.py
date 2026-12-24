@@ -76,6 +76,9 @@ OPERATOR_PATHS: Dict[str, str] = {
     "cli_agent_orchestrator/api/main.py::launch_personal_account": (
         "admin-only Web UI launch by the operator; the route takes no caller identity"
     ),
+    "cli_agent_orchestrator/services/personal_chefs.py::open_chef": (
+        "admin-only Web UI launch of a project's manager; the route takes no caller identity"
+    ),
     "cli_agent_orchestrator/services/personal_review.py::turn": (
         "steps of a review the operator started through an admin-only route; no agent asks for it"
     ),

@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import re
 import shlex
 import signal
 import stat
@@ -13,7 +14,7 @@ from tempfile import TemporaryDirectory
 
 from cli_agent_orchestrator.services import personal_accounts as pa
 
-SLOTS = ("api-1", "api-2", "api-3")
+SLOT = re.compile(r"api-[1-9][0-9]?")
 ROOT = pa.CAO_HOME_DIR / "personal-api"
 OBSERVER = Path(__file__).with_name("personal_usage.py")
 
@@ -60,7 +61,7 @@ def exhausted(alias):
 
 
 def safe_slot(name):
-    if name not in SLOTS:
+    if not SLOT.fullmatch(name):
         return False
     try:
         for path, kind in [(ROOT, stat.S_ISDIR), (ROOT / name, stat.S_ISREG)]:
@@ -72,10 +73,16 @@ def safe_slot(name):
         return False
 
 
+def slots():
+    """The configured keys, in the order they are spent."""
+    names = [p.name for p in ROOT.iterdir()] if ROOT.is_dir() else []
+    return sorted(filter(safe_slot, names), key=lambda name: int(name[4:]))
+
+
 def settings():
     pa.guard()
     return {
-        "slots": [slot for slot in SLOTS if safe_slot(slot)],
+        "slots": slots(),
         "directory": str(ROOT),
         "claude": [
             {"alias": a["alias"], "exhausted": exhausted(a["alias"])}
@@ -184,8 +191,8 @@ def provision(slot):
     import tempfile
     import warnings
 
-    if slot not in SLOTS or not sys.stdin.isatty():
-        raise SystemExit("Use an interactive terminal and api-1, api-2 or api-3.")
+    if not SLOT.fullmatch(slot) or not sys.stdin.isatty():
+        raise SystemExit("Use an interactive terminal and api-1, api-2, api-3, etc.")
     pa.private(ROOT, True)
     with warnings.catch_warnings():
         warnings.simplefilter("error", getpass.GetPassWarning)

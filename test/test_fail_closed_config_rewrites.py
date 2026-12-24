@@ -35,11 +35,6 @@ PACKAGE = Path(__file__).resolve().parents[1] / "src" / "cli_agent_orchestrator"
 # A write path whose pre-image may be a lenient load, with the reason it is allowed.
 # Keys are "<path relative to src/>::<qualified function name>".
 ALLOWLIST: Dict[str, str] = {
-    "cli_agent_orchestrator/services/personal_agents.py::run": (
-        "The only file written is the answer schema, a constant, in a temporary "
-        "directory. What read_claude()/read_codex() parse is the CLI's reply, which "
-        "is never written back."
-    ),
     "cli_agent_orchestrator/services/config_service.py::_load_raw": (
         "The legacy config.json migration is a write on a read path. It is "
         "suppressed when the settings.json read actually failed (#737); only an "

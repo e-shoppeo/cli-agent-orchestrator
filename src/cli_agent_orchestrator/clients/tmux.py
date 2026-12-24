@@ -1407,6 +1407,29 @@ class TmuxClient:
                 continue
             environment[key] = value
 
+    def _apply_personal_account(self, environment: Dict[str, str]) -> None:
+        """Point the new pane's CLI at the subscription chosen for this launch, if any."""
+        # Context propagates through asyncio.to_thread; never change process env.
+        from cli_agent_orchestrator.services.personal_accounts import current, delegates
+
+        if selected_home := current.get():
+            key, path = selected_home
+            environment[key] = path
+            # Which version "sonnet", "opus" or "fable" means on this host, if pinned.
+            for name, value in os.environ.items():
+                if re.fullmatch(r"ANTHROPIC_DEFAULT_[A-Z]+_MODEL", name):
+                    environment[name] = value
+            # Commits made by agents on a host where Git has no identity.
+            for part in ("NAME", "EMAIL"):
+                if value := os.environ.get(f"CAO_GIT_{part}"):
+                    environment[f"GIT_AUTHOR_{part}"] = value
+                    environment[f"GIT_COMMITTER_{part}"] = value
+            if not delegates.get():
+                # These agents never call CAO. Without the operator's bearer they cannot
+                # approve or commit their own work. Blank also hides a tmux-global copy.
+                environment["CAO_AUTH_LOCAL_TOKEN"] = ""
+                self.server.cmd("set-environment", "-g", "-u", "CAO_AUTH_LOCAL_TOKEN")
+
     @classmethod
     def _forwarded_server_env(cls) -> Dict[str, str]:
         """The slice of this process's environment every new session is given.
@@ -1461,16 +1484,7 @@ class TmuxClient:
             # explicit ``--env AWS_REGION=us-west-2`` wins over the inherited
             # value. See issue #248.
             self._merge_extra_env(environment, extra_env)
-            # Context propagates through asyncio.to_thread; never change process env.
-            from cli_agent_orchestrator.services.personal_accounts import current
-
-            if selected_home := current.get():
-                key, path = selected_home
-                environment[key] = path
-                # These agents never call CAO. Without the operator's bearer they cannot
-                # approve or commit their own work. Blank also hides a tmux-global copy.
-                environment["CAO_AUTH_LOCAL_TOKEN"] = ""
-                self.server.cmd("set-environment", "-g", "-u", "CAO_AUTH_LOCAL_TOKEN")
+            self._apply_personal_account(environment)
             environment["CAO_TERMINAL_ID"] = terminal_id
             environment["HISTFILE"] = "/dev/null"  # agent launch commands are noise
 
@@ -1685,6 +1699,7 @@ class TmuxClient:
 
             window_env: dict[str, str] = {}
             self._merge_extra_env(window_env, extra_env)
+            self._apply_personal_account(window_env)
             window_env["CAO_TERMINAL_ID"] = terminal_id
             window_env["HISTFILE"] = "/dev/null"  # agent launch commands are noise
 

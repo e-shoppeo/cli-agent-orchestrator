@@ -32,6 +32,7 @@ from cli_agent_orchestrator.clients.database import (
 )
 from cli_agent_orchestrator.constants import DEFAULT_PROVIDER
 from cli_agent_orchestrator.models.flow import Flow
+from cli_agent_orchestrator.models.inbox import OrchestrationType
 from cli_agent_orchestrator.models.kiro_engine import parse_kiro_engine
 from cli_agent_orchestrator.models.terminal import TerminalStatus
 from cli_agent_orchestrator.providers.manager import provider_manager
@@ -563,6 +564,8 @@ async def execute_flow(name: str) -> bool:
     """Execute flow: run script, render prompt, launch session."""
     try:
         logger.info(f"Executing flow: {name}")
+        from cli_agent_orchestrator.services import personal_chefs
+
         flow = get_flow(name)
 
         # Advance the schedule before anything below can raise. A failed run
@@ -628,6 +631,21 @@ async def execute_flow(name: str) -> bool:
             raise ValueError("Script output 'output' field must be a dictionary")
         output_dict: Dict[str, Any] = output["output"]  # type: ignore[assignment]
         rendered_prompt = render_template(prompt_template, output_dict)
+
+        # A project manager is one lasting conversation: the message goes there, and
+        # nothing is started when it is closed or already working.
+        if flow.agent_profile.startswith(personal_chefs.PREFIX):
+            chef = await asyncio.to_thread(personal_chefs.live, flow.agent_profile)
+            if not chef or await asyncio.to_thread(_is_terminal_busy, chef[1]):
+                logger.info(f"Flow {name}: {flow.agent_profile} is closed or busy, skipping")
+                return False
+            await asyncio.to_thread(
+                send_input,
+                chef[1],
+                rendered_prompt,
+                orchestration_type=OrchestrationType.SEND_MESSAGE,
+            )
+            return True
 
         # Launch session
         session_name = f"cao-flow-{flow.name}"

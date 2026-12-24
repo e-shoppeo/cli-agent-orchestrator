@@ -287,18 +287,9 @@ const COMMIT_BUDGET_MS = 610_000
 export interface CreditInfo {
   slots: string[]; directory: string; claude: { alias: string; exhausted: boolean }[]
 }
-export interface ProjectTask {
-  number: number; title: string; repo: string; phase: string; account: string; reviewer: string
-  passes: number; tokens: number; detail: string; instructions: string
-}
-export interface ProjectBatch {
-  id: string; text: string; at: string; phase: string; account: string; reply: string
-  detail: string; tokens: number; active: boolean; tasks: ProjectTask[]
-}
-export interface ProjectSummary { id: string; name: string; directory: string; repos: string[] }
-export interface Project {
-  id: string; name: string; directory: string; repos: Record<string, string>
-  pushed: Record<string, string>; branch: string; memory: string; batches: ProjectBatch[]
+export interface Chef {
+  name: string; directory: string; terminal: string; session: string
+  reminder: { enabled: boolean; schedule: string; prompt_template: string } | null
 }
 export interface LoginState { active: boolean; ok: boolean; url: string; code: string; needs_code: boolean }
 const sendJSON = (method: string, body?: unknown) => ({
@@ -1242,22 +1233,14 @@ export const api = {
   listDirs: (path?: string) =>
     fetchJSON<DirectoryListing>(`/fs/dirs${path ? `?path=${encodeURIComponent(path)}` : ''}`),
 
-  projects: () => fetchJSON<{ folders: string[]; projects: ProjectSummary[] }>('/personal-projects'),
-  project: (id: string) => fetchJSON<Project>('/personal-projects/' + encodeURIComponent(id)),
-  createProject: (name: string, directory: string) =>
-    fetchJSON<Project>('/personal-projects', { ...sendJSON('POST', { name, directory }), timeoutMs: 60000 }),
-  deleteProject: (id: string) =>
-    fetchJSON('/personal-projects/' + encodeURIComponent(id), { method: 'DELETE', timeoutMs: 300000 }),
-  sendToProject: (id: string, text: string) =>
-    fetchJSON<Project>(`/personal-projects/${encodeURIComponent(id)}/messages`, sendJSON('POST', { text })),
-  projectMessageAction: (id: string, message: string, action: 'stop' | 'retry') =>
-    fetchJSON<Project>(`/personal-projects/${encodeURIComponent(id)}/messages/${encodeURIComponent(message)}/${action}`,
-      { method: 'POST', timeoutMs: 60000 }),
-  saveProjectMemory: (id: string, text: string) =>
-    fetchJSON<Project>(`/personal-projects/${encodeURIComponent(id)}/memory`, sendJSON('PUT', { text })),
-  // Slightly above PUSH_TIMEOUT in personal_projects.py: pre-push hooks may run tests.
-  pushProject: (id: string) =>
-    fetchJSON<Project>(`/personal-projects/${encodeURIComponent(id)}/push`, { method: 'POST', timeoutMs: COMMIT_BUDGET_MS }),
+  chefs: () => fetchJSON<Chef[]>('/personal-chefs'),
+  openChef: async (name: string, directory: string) =>
+    fetchJSON<Terminal>('/personal-chefs', { ...sendJSON('POST', { name, directory }), timeoutMs: await createBudgetMs() }),
+  setChefReminder: async (name: string, schedule: string, prompt_template: string) => {
+    const flow = `/flows/chef-${encodeURIComponent(name)}`
+    if (schedule) await fetchJSON(flow, sendJSON('PUT', { schedule, prompt_template }))
+    await fetchJSON(`${flow}/${schedule ? 'enable' : 'disable'}`, { method: 'POST' })
+  },
   startLogin: (a: PersonalAccount) => fetchJSON<LoginState>(loginPath(a), { method: 'POST', timeoutMs: 30000 }),
   loginState: (a: PersonalAccount) => fetchJSON<LoginState>(loginPath(a)),
   sendLoginCode: (a: PersonalAccount, code: string) =>

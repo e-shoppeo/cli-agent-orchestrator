@@ -2429,13 +2429,14 @@ class TestClaudeCodeProviderStartupPrompts:
         mock_tmux.send_special_key.assert_called_once_with("test-session", "window-0", "Enter")
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("place", ["folder", "repository"])
     @patch("cli_agent_orchestrator.backends.registry._backend")
-    async def test_handle_startup_prompts_moves_from_no_to_trust(self, mock_tmux):
+    async def test_handle_startup_prompts_moves_from_no_to_trust(self, mock_tmux, place):
         """Claude Code 2.1.250 preselects No, so CAO must move to Yes."""
         mock_tmux.get_history.side_effect = [
             "Accessing workspace: /home/cao/workspace\n"
             "❯ No, exit\n"
-            "  Yes, I trust this folder\n"
+            f"  Yes, I trust this {place}\n"
             "Enter to confirm · Esc to cancel\n",
             READY_SCREEN,
         ]

@@ -3167,10 +3167,11 @@ def _assign_impl(
         # Surface the terminal_id when creation succeeded before the failure
         # (e.g. the send POST failed) so the orphaned terminal can be
         # inspected or deleted — matching the ready-timeout path above.
+        detail = _http_error_detail(e) if isinstance(e, requests.HTTPError) else str(e)
         return {
             "success": False,
             "terminal_id": terminal_id,
-            "message": f"Assignment failed: {str(e)}",
+            "message": f"Assignment failed: {detail}",
         }
 
 

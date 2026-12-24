@@ -4101,6 +4101,20 @@ class TestCodexProviderTrustPrompt:
             "test-session", "window-0", "Enter"
         )
 
+    @pytest.mark.asyncio
+    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    async def test_trust_dialog_after_an_early_composer(self, mock_backend, _sleep, monkeypatch):
+        """Codex 0.177 draws an empty composer first."""
+        monkeypatch.setenv("CAO_PERSONAL_ACCOUNTS", "1")
+        trust = load_fixture("codex_trust_dialog_v0167.txt")
+        mock_backend.return_value.get_history.side_effect = [SETTLED] * 3 + [trust] + [SETTLED] * 5
+        provider = CodexProvider("test1234", "test-session", "window-0")
+        assert await provider._handle_trust_prompt(outer_timeout=60.0) == "settled"
+        mock_backend.return_value.send_special_key.assert_called_once_with(
+            "test-session", "window-0", "Enter"
+        )
+
     @pytest.mark.parametrize("initialized", [False, True])
     @patch("cli_agent_orchestrator.providers.codex.get_backend")
     def test_get_status_trust_prompt_v0167_is_waiting(self, mock_backend, initialized):

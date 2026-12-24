@@ -190,8 +190,9 @@ from cli_agent_orchestrator.services import (
 )
 from cli_agent_orchestrator.services import personal_accounts as personal
 from cli_agent_orchestrator.services import (
+    personal_chefs,
     personal_login,
-    personal_projects,
+    personal_relay,
     personal_review,
     secret_gate,
     session_service,
@@ -2242,6 +2243,7 @@ async def lifespan(app: FastAPI):
     # #89: report an ON or invalid idle-timeout setting once, then sweep idle children.
     cleanup_service.log_idle_timeout_posture()
     idle_sweep_task = asyncio.create_task(idle_timeout_sweep_daemon(registry))
+    personal_relay_task = asyncio.create_task(personal_relay.watch())
 
     # Herdr delivers inbox via its own socket events; the tmux backend uses the
     # FIFO -> EventBus pipeline (StatusMonitor / LogWriter / InboxService) started
@@ -2367,6 +2369,7 @@ async def lifespan(app: FastAPI):
 
     # And the idle-timeout sweep (#89).
     idle_sweep_task.cancel()
+    personal_relay_task.cancel()
     try:
         await idle_sweep_task
     except asyncio.CancelledError:
@@ -5305,91 +5308,23 @@ async def submit_personal_login_code(
     return await personal_login.submit(account, code)
 
 
-@app.get("/personal-projects")
-async def list_personal_projects(
+@app.get("/personal-chefs")
+def list_personal_chefs(
     _scopes: List[str] = Depends(require_any_scope(SCOPE_READ, SCOPE_WRITE, SCOPE_ADMIN)),
 ):
-    personal_projects.load()
-    return {
-        "folders": personal_projects.folders(),
-        "projects": [
-            {"id": p.id, "name": p.name, "directory": p.directory, "repos": list(p.repos)}
-            for p in personal_projects.projects.values()
-        ],
-    }
+    personal.guard()
+    return personal_chefs.overview()
 
 
-@app.post("/personal-projects", status_code=201)
-async def create_personal_project(
-    body: personal_projects.Create,
+@app.post("/personal-chefs", response_model=Terminal, status_code=201)
+async def open_personal_chef(
+    request: Request,
+    body: personal_chefs.Chef,
     _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
 ):
-    return personal_projects.create(body).info()
-
-
-@app.get("/personal-projects/{project_id}")
-async def get_personal_project(
-    project_id: str,
-    _scopes: List[str] = Depends(require_any_scope(SCOPE_READ, SCOPE_WRITE, SCOPE_ADMIN)),
-):
-    return personal_projects.get(project_id).info()
-
-
-@app.delete("/personal-projects/{project_id}")
-async def delete_personal_project(
-    project_id: str,
-    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
-):
-    await asyncio.to_thread(personal_projects.delete, personal_projects.get(project_id))
-    return {"deleted": True}
-
-
-@app.post("/personal-projects/{project_id}/messages", status_code=202)
-async def send_personal_project_message(
-    project_id: str,
-    body: personal_projects.Message,
-    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
-):
-    project = personal_projects.get(project_id)
-    personal_projects.send(project, body.text)
-    return project.info()
-
-
-@app.post("/personal-projects/{project_id}/messages/{batch_id}/{action}")
-async def act_on_personal_project_message(
-    project_id: str,
-    batch_id: str,
-    action: Literal["stop", "retry"],
-    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
-):
-    project = personal_projects.get(project_id)
-    batch = personal_projects.get_batch(project, batch_id)
-    if action == "stop":
-        await personal_projects.stop(batch)
-    else:
-        personal_projects.retry(project, batch)
-    return project.info()
-
-
-@app.put("/personal-projects/{project_id}/memory")
-async def write_personal_project_memory(
-    project_id: str,
-    body: personal_projects.Memory,
-    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
-):
-    project = personal_projects.get(project_id)
-    project.write_memory(body.text)
-    return project.info()
-
-
-@app.post("/personal-projects/{project_id}/push")
-async def push_personal_project(
-    project_id: str,
-    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
-):
-    project = personal_projects.get(project_id)
-    await personal_projects.publish(project)
-    return project.info()
+    """Create the project's manager, or open its conversation again."""
+    personal.guard()
+    return await personal_chefs.open_chef(body, get_plugin_registry(request))
 
 
 @app.post("/personal-accounts/launch", response_model=Terminal, status_code=201)

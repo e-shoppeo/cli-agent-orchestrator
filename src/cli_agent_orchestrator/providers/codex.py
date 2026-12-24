@@ -2332,6 +2332,8 @@ class CodexProvider(BaseProvider):
         trust_dismissed = False
         update_dismissed = False
         last_state: Optional[str] = None
+        composer_frames = 0
+        needed_frames = 5 if os.getenv("CAO_PERSONAL_ACCOUNTS") == "1" else 1
         while True:
             now = time.monotonic()
             if now >= outer_deadline:
@@ -2452,7 +2454,10 @@ class CodexProvider(BaseProvider):
             # thing drawn -- with ``_has_startup_idle_composer`` as the activity
             # veto (a spinner or an approval prompt in the tail means the
             # composer is not idle yet).
-            if live == "composer" and _has_startup_idle_composer(clean_output):
+            # Codex 0.177 draws an empty composer for two or three seconds BEFORE its
+            # trust dialog, so there the composer must also stay for a few frames.
+            composer_frames = composer_frames + 1 if live == "composer" else 0
+            if composer_frames >= needed_frames and _has_startup_idle_composer(clean_output):
                 logger.info("Codex started — idle prompt visible, no blocking dialog")
                 return "settled"
 

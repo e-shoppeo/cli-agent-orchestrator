@@ -27,6 +27,8 @@ CODEX_CONFIG = 'approval_policy = "never"\nsandbox_mode = "workspace-write"\n'
 STATUS_TIMEOUT = 15
 SLUG = r"^[a-z][a-z0-9-]{0,23}$"
 current: ContextVar[tuple[str, str] | None] = ContextVar("personal_cli_home", default=None)
+# True for a terminal that takes part in delegation and so needs CAO's own bearer.
+delegates: ContextVar[bool] = ContextVar("personal_cli_delegates", default=False)
 
 
 class Account(BaseModel):

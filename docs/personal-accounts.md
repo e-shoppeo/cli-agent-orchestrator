@@ -33,52 +33,40 @@ n'installe aucun fournisseur et ne crée aucun abonnement.
    Rouvrir affiche les sessions du profil et de la spécialité, tous projets
    confondus. Vérifier le dossier dans le terminal avant de continuer.
 
-## Projets : une conversation, plusieurs agents
+## Chefs : une conversation par projet
 
-L'onglet **Projets** garde une conversation par projet. Un projet est un dépôt,
-ou un dossier qui contient plusieurs clones. Les worktrees liés et les seconds
-clones du même dépôt sont ignorés.
+Dans **Agents → Mes chefs et mes comptes**, donner un nom et un dossier, puis parler
+au chef comme à un chatbot. Le dossier peut contenir plusieurs dépôts.
 
-1. Ajouter les comptes et cliquer sur **Connecter**. Le lien s'ouvre sur votre
-   appareil. Claude demande de coller un code, Codex affiche un code à saisir.
-2. Créer le projet, puis écrire tout ce qu'il y a à faire en un message.
-3. Un appel découpe la demande (20 tâches au plus). Python répartit les tâches
-   entre tous les comptes connectés, le moins occupé d'abord. Un forfait épuisé
-   est mis en pause 30 minutes et la tâche passe sur un autre compte.
-4. Chaque agent travaille dans son propre worktree avec un contexte neuf. Un
-   autre compte relit, de l'autre fournisseur si possible. Trois passages au plus
-   par tâche, et deux de plus si des lignes se croisent. Les agents ne se parlent
-   pas et n'en lancent pas d'autres : il n'y a pas de boucle possible.
-5. Le résultat est réuni sur la branche `cao/<projet>` de chaque dépôt. Votre
-   copie de travail n'est jamais modifiée. **Envoyer la branche sur GitHub** la
-   pousse sans fusionner. Le message suivant repart de la branche principale à jour.
+- Le chef ne code pas. Il ouvre un agent par tâche (`dev-claude`, `dev-codex`), choisit
+  son modèle, lui renvoie la suite, et note demandes et décisions dans la mémoire CAO.
+- Trois allers-retours au plus par tâche. Les agents ne lancent pas d'autres agents.
+- Le message automatique (2 h par défaut) se modifie sur la page du chef. Il n'est envoyé
+  que si le chef est ouvert et inoccupé.
+- Rouvrir un chef garde son profil `chef-<nom>`, modifiable dans Profiles.
+- Les pull requests se demandent au chef.
 
-Les agents travaillent sans demander de permission. Claude utilise son mode
-`auto`, qui refuse les commandes jugées dangereuses. Codex reste limité à sa copie
-et au cache commun, avec accès réseau. Ce n'est pas une isolation : utiliser des
-dépôts de confiance, sans secret de production. Les commits intermédiaires ne
-lancent pas les hooks Git. Les hooks de push et la CI restent actifs.
+Chaque agent reçoit le compte connecté le moins occupé. Les clés API ne servent que
+si tous les forfaits Claude sont épuisés, dans l'ordre `api-1`, `api-2`, `api-3`...
+Une conversation ne passe jamais d'un compte à l'autre : le chef en ouvre une neuve et
+relit la mémoire, un agent arrêté est remplacé par un nouveau dans le même dossier.
+Le chef revient au forfait dès qu'il est disponible.
 
-Une copie neuve n'a pas les dépendances : l'agent les installe. Pour un registre
-privé, mettre un jeton en lecture seule dans `~/.npmrc` du serveur. Sans lui, les
-tests locaux ne se lancent pas et l'agent le signale.
+Claude utilise son mode `auto`. **Codex tourne sans bac à sable ni approbation.** Les
+dossiers ouverts sont acceptés comme fiables sans question : n'y mettre que des dépôts
+de confiance.
 
-La mémoire commune (60 lignes) est donnée à chaque agent et se modifie dans
-l'onglet. Un redémarrage arrête le travail en cours, à relancer d'un clic.
-
-| Variable | Défaut |
+| Variable | Rôle |
 | --- | --- |
-| `CAO_PROJECTS_MAX_AGENTS` | 20 agents en même temps |
-| `CAO_PROJECTS_PER_ACCOUNT` | 6 par compte |
-| `CAO_PROJECTS_WORKDIR` | copies de travail, sous `CAO_HOME_DIR` |
-| `CAO_PROJECTS_ROOT` | `~/GitHub`, dossiers proposés |
 | `CAO_GIT_NAME`, `CAO_GIT_EMAIL` | identité des commits si Git n'en a pas |
+| `ANTHROPIC_DEFAULT_SONNET_MODEL` (ou `OPUS`, `FABLE`) | version exacte du modèle |
+| `CAO_MEMORY_COMPILE_MODE=append` | mémoire sans appel d'IA (conseillé : sinon deux appels par note) |
 
 ## Limites
 
 Le serveur transmet CLAUDE_CONFIG_DIR ou CODEX_HOME au lancement tmux. Les
 profils d'un même utilisateur Linux ne sont pas isolés entre eux : la séparation
-porte sur la connexion et le forfait. Aucun basculement de forfait.
+porte sur la connexion et le forfait. Sans chef, le compte ne change pas seul.
 Les autres modes de lancement et agents délégués ne sont pas couverts.
 Claude utilise le mode de permissions par défaut. Codex utilise un profil
 cao_personal.config.toml en workspace-write sans approbation interactive.
@@ -151,9 +139,8 @@ dans Git, dans le chat ou dans le nom du profil.
 
 ```bash
 uv run python -m cli_agent_orchestrator.services.personal_credits api-1
-# Facultatif, pour une autre organisation
+# Facultatif, pour d'autres organisations : api-2, api-3, api-4...
 uv run python -m cli_agent_orchestrator.services.personal_credits api-2
-uv run python -m cli_agent_orchestrator.services.personal_credits api-3
 ```
 
 Le dossier personal-api est privé (700) et les fichiers sont en clair (600).

@@ -9,8 +9,16 @@ from dataclasses import dataclass
 from fastapi import HTTPException
 
 from cli_agent_orchestrator.services import personal_accounts as pa
-from cli_agent_orchestrator.services.personal_agents import SECRETS, pool
+from cli_agent_orchestrator.services import personal_relay
 
+SECRETS = (
+    "CAO_AUTH_LOCAL_TOKEN",
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "OPENAI_API_KEY",
+    "CODEX_API_KEY",
+)
 LOGIN_TIMEOUT = 15 * 60  # lifetime of a Codex device code
 COMMANDS = {
     "claude_code": ("claude", "auth", "login", "--claudeai"),
@@ -52,7 +60,7 @@ class Login:
             pass
         finally:
             await self.close()
-            pool.forget()
+            personal_relay.forget()
 
     async def close(self):
         if self.proc.returncode is None:
