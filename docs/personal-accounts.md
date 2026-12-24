@@ -33,6 +33,43 @@ n'installe aucun fournisseur et ne crée aucun abonnement.
    Rouvrir affiche les sessions du profil et de la spécialité, tous projets
    confondus. Vérifier le dossier dans le terminal avant de continuer.
 
+## Projets : une conversation, plusieurs agents
+
+L'onglet **Projets** garde une conversation par projet. Un projet est un dépôt,
+ou un dossier qui contient plusieurs clones. Les worktrees liés et les seconds
+clones du même dépôt sont ignorés.
+
+1. Ajouter les comptes et cliquer sur **Connecter**. Le lien s'ouvre sur votre
+   appareil. Claude demande de coller un code, Codex affiche un code à saisir.
+2. Créer le projet, puis écrire tout ce qu'il y a à faire en un message.
+3. Un appel découpe la demande (20 tâches au plus). Python répartit les tâches
+   entre tous les comptes connectés, le moins occupé d'abord. Un forfait épuisé
+   est mis en pause 30 minutes et la tâche passe sur un autre compte.
+4. Chaque agent travaille dans son propre worktree avec un contexte neuf. Un
+   autre compte relit, de l'autre fournisseur si possible. Trois passages au plus
+   par tâche, et deux de plus si des lignes se croisent. Les agents ne se parlent
+   pas et n'en lancent pas d'autres : il n'y a pas de boucle possible.
+5. Le résultat est réuni sur la branche `cao/<projet>` de chaque dépôt. Votre
+   copie de travail n'est jamais modifiée. **Envoyer la branche sur GitHub** la
+   pousse sans fusionner. Le message suivant repart de la branche principale à jour.
+
+Les agents travaillent sans demander de permission. Claude utilise son mode
+`auto`, qui refuse les commandes jugées dangereuses. Codex reste limité à sa copie
+et au cache commun, avec accès réseau. Ce n'est pas une isolation : utiliser des
+dépôts de confiance, sans secret de production. Les commits intermédiaires ne
+lancent pas les hooks Git. Les hooks de push et la CI restent actifs.
+
+La mémoire commune (60 lignes) est donnée à chaque agent et se modifie dans
+l'onglet. Un redémarrage arrête le travail en cours, à relancer d'un clic.
+
+| Variable | Défaut |
+| --- | --- |
+| `CAO_PROJECTS_MAX_AGENTS` | 20 agents en même temps |
+| `CAO_PROJECTS_PER_ACCOUNT` | 6 par compte |
+| `CAO_PROJECTS_WORKDIR` | copies de travail, sous `CAO_HOME_DIR` |
+| `CAO_PROJECTS_ROOT` | `~/GitHub`, dossiers proposés |
+| `CAO_GIT_NAME`, `CAO_GIT_EMAIL` | identité des commits si Git n'en a pas |
+
 ## Limites
 
 Le serveur transmet CLAUDE_CONFIG_DIR ou CODEX_HOME au lancement tmux. Les

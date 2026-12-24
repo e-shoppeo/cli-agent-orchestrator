@@ -75,6 +75,14 @@ ADMIN_ONLY = {
     ("POST", "/personal-reviews"),
     ("POST", "/personal-reviews/{run_id}/stop"),
     ("POST", "/personal-reviews/{run_id}/commit"),
+    ("POST", "/personal-accounts/{provider}/{alias}/login"),
+    ("POST", "/personal-accounts/{provider}/{alias}/login/code"),
+    ("POST", "/personal-projects"),
+    ("DELETE", "/personal-projects/{project_id}"),
+    ("POST", "/personal-projects/{project_id}/messages"),
+    ("POST", "/personal-projects/{project_id}/messages/{batch_id}/{action}"),
+    ("PUT", "/personal-projects/{project_id}/memory"),
+    ("POST", "/personal-projects/{project_id}/push"),
 }
 
 # Mutating verbs that admit ``cao:read``: POST-with-body *reads*. The validate /

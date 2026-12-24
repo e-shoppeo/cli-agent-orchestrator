@@ -114,6 +114,10 @@ Run `npm test -- PersonalAgents` in web/. Suggestions are local. Selecting
 an existing terminal opens it without submitting a new task. The phone-specific
 view does not gain a separate account selector.
 
+The Projets tab keeps one conversation per project and shares each message
+between every connected account (`services/personal_projects.py`). Run
+`pytest test/api/test_personal_projects.py` and `vitest run ProjectsPanel`.
+
 Under personal accounts, Superviseur spreads topics over every connected Claude
 profile, with one Codex reviewer, to the private review service. Run `npm test -- ReviewPanel PersonalAgents`
 in web/. The API connector list contains slot names only.

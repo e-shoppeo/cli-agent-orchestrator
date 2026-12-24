@@ -11,6 +11,7 @@ import { SettingsPanel } from './components/SettingsPanel'
 import { WorkflowsPanel } from './components/WorkflowsPanel'
 import { PluginsPanel } from './components/PluginsPanel'
 import { WorkspacePanel } from './components/WorkspacePanel'
+import { ProjectsPanel } from './components/ProjectsPanel'
 import { PLUGINS_TAB_ENABLED } from './featureFlags'
 import { CaoMark } from './components/CaoMark'
 import { AgentDetail } from './components/mobile/AgentDetail'
@@ -19,7 +20,7 @@ import { MoreScreen, type MoreItem } from './components/mobile/MoreScreen'
 import { InboxScreen } from './components/mobile/InboxScreen'
 import { usePoller } from './hooks/usePoller'
 import { parseRoute, primaryFor, routeHash, type ShellKey, type TabKey } from './router'
-import { Bot, Home, Clock, Settings, Brain, Workflow, Puzzle, PanelsTopLeft, CheckCircle, XCircle, Info, Wifi, WifiOff, Package } from 'lucide-react'
+import { Bot, Home, Clock, Settings, Brain, Workflow, Puzzle, PanelsTopLeft, MessagesSquare, CheckCircle, XCircle, Info, Wifi, WifiOff, Package } from 'lucide-react'
 
 // Kept in step with <title> in web/index.html, which shows before the app loads.
 const APP_TITLE = 'CLI Agent Orchestrator'
@@ -47,11 +48,12 @@ const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
   { key: 'plugins', label: 'Plugins', icon: <Puzzle size={16} /> },
   // Appended last so the Alt+N numbers of the existing tabs do not shift.
   { key: 'workspace', label: 'Workspace', icon: <PanelsTopLeft size={16} /> },
+  { key: 'projects', label: 'Projets', icon: <MessagesSquare size={16} /> },
 ]
 
 const SCREEN_TITLE: Record<ShellKey, string> = {
   home: 'Agents', profiles: 'Profiles', agents: 'Sessions', flows: 'Flows', settings: 'Settings',
-  memory: 'Memory', workflows: 'Workflows', plugins: 'Plugins', workspace: 'Workspace',
+  memory: 'Memory', workflows: 'Workflows', plugins: 'Plugins', workspace: 'Workspace', projects: 'Projets',
   inbox: 'Inbox', more: 'More', new: 'New agent',
 }
 const MORE_DESCRIPTION: Partial<Record<TabKey, string>> = {
@@ -59,6 +61,7 @@ const MORE_DESCRIPTION: Partial<Record<TabKey, string>> = {
   flows: 'Scheduled flows', settings: 'Agent folders and server access', memory: 'Stored memories',
   workflows: 'Workflows and their runs', plugins: 'Agent plugins',
   workspace: 'Terminals side by side; best on a larger screen',
+  projects: 'Une conversation par projet, partagée entre vos comptes Claude et Codex',
 }
 
 // What a hash shows (see router.ts): a tab, and maybe one agent's screen on top
@@ -368,6 +371,7 @@ export default function App() {
             {tab === 'workflows' && <WorkflowsPanel />}
             {tab === 'plugins' && PLUGINS_TAB_ENABLED && <PluginsPanel />}
             {tab === 'workspace' && <WorkspacePanel />}
+            {tab === 'projects' && <ProjectsPanel />}
             {tab === 'inbox' && !desktopPhoneRoute && <InboxScreen onOpenAgent={openAgent} />}
             {tab === 'more' && !desktopPhoneRoute && <MoreScreen items={moreItems} locked={navLocked} onNavigate={requestTabChange} />}
             </>}

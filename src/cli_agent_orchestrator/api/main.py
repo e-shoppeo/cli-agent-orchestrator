@@ -42,6 +42,7 @@ from typing import (
 import yaml
 from fastapi import (
     BackgroundTasks,
+    Body,
     Depends,
     FastAPI,
     Header,
@@ -189,6 +190,8 @@ from cli_agent_orchestrator.services import (
 )
 from cli_agent_orchestrator.services import personal_accounts as personal
 from cli_agent_orchestrator.services import (
+    personal_login,
+    personal_projects,
     personal_review,
     secret_gate,
     session_service,
@@ -5275,6 +5278,118 @@ def forget_personal_account(
 ):
     (personal.home(account) / ".registered").unlink(missing_ok=True)
     return {"forgotten": True}
+
+
+@app.post("/personal-accounts/{provider}/{alias}/login")
+async def start_personal_login(
+    account: personal.Account = Depends(),
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+):
+    return await personal_login.start(account)
+
+
+@app.get("/personal-accounts/{provider}/{alias}/login")
+async def personal_login_status(
+    account: personal.Account = Depends(),
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_READ, SCOPE_WRITE, SCOPE_ADMIN)),
+):
+    return personal_login.status(account)
+
+
+@app.post("/personal-accounts/{provider}/{alias}/login/code")
+async def submit_personal_login_code(
+    code: str = Body(embed=True, min_length=1, max_length=2000, pattern=r"^\S+$"),
+    account: personal.Account = Depends(),
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+):
+    return await personal_login.submit(account, code)
+
+
+@app.get("/personal-projects")
+async def list_personal_projects(
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_READ, SCOPE_WRITE, SCOPE_ADMIN)),
+):
+    personal_projects.load()
+    return {
+        "folders": personal_projects.folders(),
+        "projects": [
+            {"id": p.id, "name": p.name, "directory": p.directory, "repos": list(p.repos)}
+            for p in personal_projects.projects.values()
+        ],
+    }
+
+
+@app.post("/personal-projects", status_code=201)
+async def create_personal_project(
+    body: personal_projects.Create,
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+):
+    return personal_projects.create(body).info()
+
+
+@app.get("/personal-projects/{project_id}")
+async def get_personal_project(
+    project_id: str,
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_READ, SCOPE_WRITE, SCOPE_ADMIN)),
+):
+    return personal_projects.get(project_id).info()
+
+
+@app.delete("/personal-projects/{project_id}")
+async def delete_personal_project(
+    project_id: str,
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+):
+    await asyncio.to_thread(personal_projects.delete, personal_projects.get(project_id))
+    return {"deleted": True}
+
+
+@app.post("/personal-projects/{project_id}/messages", status_code=202)
+async def send_personal_project_message(
+    project_id: str,
+    body: personal_projects.Message,
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+):
+    project = personal_projects.get(project_id)
+    personal_projects.send(project, body.text)
+    return project.info()
+
+
+@app.post("/personal-projects/{project_id}/messages/{batch_id}/{action}")
+async def act_on_personal_project_message(
+    project_id: str,
+    batch_id: str,
+    action: Literal["stop", "retry"],
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+):
+    project = personal_projects.get(project_id)
+    batch = personal_projects.get_batch(project, batch_id)
+    if action == "stop":
+        await personal_projects.stop(batch)
+    else:
+        personal_projects.retry(project, batch)
+    return project.info()
+
+
+@app.put("/personal-projects/{project_id}/memory")
+async def write_personal_project_memory(
+    project_id: str,
+    body: personal_projects.Memory,
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+):
+    project = personal_projects.get(project_id)
+    project.write_memory(body.text)
+    return project.info()
+
+
+@app.post("/personal-projects/{project_id}/push")
+async def push_personal_project(
+    project_id: str,
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+):
+    project = personal_projects.get(project_id)
+    await personal_projects.publish(project)
+    return project.info()
 
 
 @app.post("/personal-accounts/launch", response_model=Terminal, status_code=201)
