@@ -1,3 +1,4 @@
+import { PersonalAgents } from './PersonalAgents'
 import { useState, useEffect, useRef } from 'react'
 import { useStore } from '../store'
 import { api, AgentProfileInfo, ProviderInfo } from '../api'
@@ -243,6 +244,11 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
 
   return (
     <div className="space-y-6">
+      <PersonalAgents sessions={sessions} open={async (name, id, provider) => {
+        await fetchSessions()
+        await selectSession(name)
+        openTerminal(id, provider, 'personal-specialist')
+      }} />
       {/* Sessions List */}
       <div className="bg-gray-800/60 border border-gray-700/50 rounded-xl p-5">
         <div className="flex items-center justify-between mb-1">

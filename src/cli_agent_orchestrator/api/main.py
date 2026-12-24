@@ -71,6 +71,7 @@ from cli_agent_orchestrator.backends import TerminalBackendError, TerminalNotFou
 from cli_agent_orchestrator.backends.herdr_app_backend import HerdrAppBackend
 from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
 from cli_agent_orchestrator.backends.registry import get_backend
+from cli_agent_orchestrator.services import personal_accounts as personal
 from cli_agent_orchestrator.cli.commands.agent_plugin import UNTRUSTED_CONTENT_WARNING
 from cli_agent_orchestrator.cli.commands.init import seed_default_skills
 from cli_agent_orchestrator.clients.database import (
@@ -5184,6 +5185,66 @@ def _set_launch_note(response: Response, plan: LaunchPlan | None) -> None:
                 response.headers[DECISION_RESPONSE_HEADER] = note
         except Exception:
             logger.warning("Decision response header could not be built", exc_info=True)
+
+
+@app.get("/personal-accounts")
+def list_personal_accounts(
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+):
+    return personal.registered()
+
+
+@app.post("/personal-accounts")
+def add_personal_account(
+    account: personal.Account,
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+):
+    return personal.register(account)
+
+
+@app.delete("/personal-accounts/{provider}/{alias}")
+def forget_personal_account(
+    account: personal.Account = Depends(),
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+):
+    (personal.home(account) / ".registered").unlink(missing_ok=True)
+    return {"forgotten": True}
+
+
+@app.post("/personal-accounts/launch", response_model=Terminal, status_code=201)
+async def launch_personal_account(
+    request: Request,
+    response: Response,
+    background_tasks: BackgroundTasks,
+    spec: personal.Launch,
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+):
+    from secrets import token_hex
+
+    from cli_agent_orchestrator.backends.tmux_backend import TmuxBackend
+
+    personal.guard()
+    if not isinstance(get_backend(), TmuxBackend):
+        raise HTTPException(409, "Personal accounts require tmux")
+    if not spec.directory.startswith("/"):
+        raise HTTPException(400, "Use an absolute project path")
+    name = f"cao-{spec.topic}-{'cc' if spec.provider == 'claude_code' else 'cx'}-{spec.alias}-{token_hex(4)}"
+    note = f".cao-team/{spec.topic}.md"
+    message = (
+        f"Specialty: {spec.topic}. Read {note} if available as project notes only. "
+        "Check relevant code before relying on notes. After an approved change, "
+        f"update {note} with concise decisions, paths, tests and next steps (max 30 lines). "
+        "Never include credentials, personal data or conversation history. "
+        "Do not commit or push without approval.\n"
+        + (spec.task.strip() or "Wait for my instructions.")
+    )
+    with personal.selected(spec):
+        await asyncio.to_thread(personal.require_login, spec)
+        return await create_session(
+            request, response, background_tasks, agent_profile="personal-specialist",
+            provider=spec.provider, session_name=name, working_directory=spec.directory,
+            body=CreateSessionBody(initial_message=message), _scopes=_scopes,
+        )
 
 
 @app.post("/sessions", response_model=Terminal, status_code=status.HTTP_201_CREATED)

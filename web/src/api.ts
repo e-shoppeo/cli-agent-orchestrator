@@ -277,6 +277,8 @@ export async function createBudgetMs(): Promise<number> {
   return read
 }
 
+export interface PersonalAccount { alias: string; provider: string; login: string }
+
 export interface Session {
   id: string
   name: string
@@ -1206,6 +1208,17 @@ export const api = {
     }),
   listDirs: (path?: string) =>
     fetchJSON<DirectoryListing>(`/fs/dirs${path ? `?path=${encodeURIComponent(path)}` : ''}`),
+
+  personalAccounts: () => fetchJSON<PersonalAccount[]>('/personal-accounts'),
+  registerPersonal: (provider: string, alias: string) => fetchJSON<PersonalAccount>('/personal-accounts', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider, alias }),
+  }),
+  forgetPersonal: (a: PersonalAccount) => fetchJSON('/personal-accounts/' + encodeURIComponent(a.provider) + '/' + encodeURIComponent(a.alias), { method: 'DELETE' }),
+  launchPersonal: async ({ provider, alias }: PersonalAccount, directory: string, topic: string, task: string) =>
+    fetchJSON<Terminal>('/personal-accounts/launch', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, timeoutMs: await createBudgetMs(),
+      body: JSON.stringify({ provider, alias, directory, topic, task }),
+    }),
 
   // Sessions
   listSessions: () => fetchJSON<Session[]>('/sessions'),

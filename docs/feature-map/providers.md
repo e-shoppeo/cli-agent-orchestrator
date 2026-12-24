@@ -366,3 +366,11 @@ No in-depth entries yet. Facts checked so far:
 
 Entries for `copilot_cli`, `antigravity_cli`, `omp`, `grok_cli`
 and `mcode`: to come. Start from each provider's doc page.
+
+## Personal CLI profiles
+
+See [personal accounts](../personal-accounts.md). The optional personal launch
+route uses a request-local configuration directory on tmux session creation.
+It does not modify the ordinary forwarded environment allowlist. Check with
+`pytest test/api/test_personal_accounts.py test/clients/test_tmux_client.py`.
+The CLI status exit code is not proof of identity or subscription billing.

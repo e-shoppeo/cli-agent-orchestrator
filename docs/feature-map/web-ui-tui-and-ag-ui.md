@@ -106,3 +106,10 @@ Expect the marker on ephemeral terminal rows only.
   phone cannot retry that generation (`src/cli_agent_orchestrator/api/main.py:6268`,
   `web/src/components/mobile/MessageBar.tsx:161`,
   `web/src/components/mobile/MessageBar.tsx:202`).
+
+## Personal specialists
+
+Open Agents → Mes comptes Claude et Codex. See [setup](../personal-accounts.md).
+Run `npm test -- PersonalAgents` in web/. Suggestions are local. Selecting
+an existing terminal opens it without submitting a new task. The phone-specific
+view does not gain a separate account selector.

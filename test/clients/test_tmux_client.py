@@ -69,6 +69,19 @@ class TestResolveAndValidateWorkingDirectory:
 
 
 class TestCreateSession:
+    def test_selected_home(self, tmux, tmp_path):
+        from cli_agent_orchestrator.services.personal_accounts import current
+
+        window = MagicMock()
+        window.name = "window"
+        tmux.server.new_session.return_value.windows = [window]
+        token = current.set(("CODEX_HOME", str(tmp_path)))
+        try:
+            tmux.create_session("ses", "window", "tid1", str(tmp_path))
+        finally:
+            current.reset(token)
+        assert tmux.server.new_session.call_args.kwargs["environment"]["CODEX_HOME"] == str(tmp_path)
+
     def test_create_session_success(self, tmux, tmp_path):
         mock_window = MagicMock()
         mock_window.name = "my-window"

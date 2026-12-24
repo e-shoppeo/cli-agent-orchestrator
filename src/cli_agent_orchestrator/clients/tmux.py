@@ -1461,6 +1461,12 @@ class TmuxClient:
             # explicit ``--env AWS_REGION=us-west-2`` wins over the inherited
             # value. See issue #248.
             self._merge_extra_env(environment, extra_env)
+            # Context propagates through asyncio.to_thread; never change process env.
+            from cli_agent_orchestrator.services.personal_accounts import current
+
+            if selected_home := current.get():
+                key, path = selected_home
+                environment[key] = path
             environment["CAO_TERMINAL_ID"] = terminal_id
             environment["HISTFILE"] = "/dev/null"  # agent launch commands are noise
 
