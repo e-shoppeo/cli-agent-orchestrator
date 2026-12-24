@@ -13,6 +13,8 @@ export function PersonalAgents({ sessions, open }: {
   sessions: Session[]
   open: (session: string, id: string, provider: string) => Promise<void>
 }) {
+  // Rendered on first opening, then kept so typed text survives closing the panel.
+  const [opened, setOpened] = useState(false)
   const [accounts, setAccounts] = useState<PersonalAccount[]>([])
   const [chosen, choose] = useState('')
   const [provider, setProvider] = useState('claude_code')
@@ -34,9 +36,12 @@ export function PersonalAgents({ sessions, open }: {
     } finally { setBusy(false) }
   }
   return <details className="rounded-xl border border-gray-700 bg-gray-800/60 p-5 text-gray-200 text-sm"
-    onToggle={e => { if (e.currentTarget.open) void run(async () => setAccounts(await api.personalAccounts())) }}>
+    onToggle={e => { if (!e.currentTarget.open) return
+      setOpened(true)
+      void run(async () => setAccounts(await api.personalAccounts()))
+    }}>
     <summary className="cursor-pointer font-semibold">Mes comptes Claude et Codex · Spécialités</summary>
-    <fieldset disabled={busy} className="mt-4 grid gap-3">
+    {opened && <fieldset disabled={busy} className="mt-4 grid gap-3">
       <p>Instance personnelle uniquement. Chaque développeur garde son accès privé. Un alias ne confirme pas une connexion.</p>
       <div className="flex flex-wrap gap-2">
         <select aria-label="Fournisseur" className={input} value={provider} onChange={e => setProvider(e.target.value)}>
@@ -50,10 +55,12 @@ export function PersonalAgents({ sessions, open }: {
           setAlias('')
         })}>Ajouter</button>
       </div>
+      {accounts.filter(a => a.duplicate_of).map(a => <p key={key(a)} className="text-amber-300" role="alert">
+        {a.alias} utilise le même abonnement que {a.duplicate_of} ({a.identity}). Reconnectez-le avec un autre compte.</p>)}
       <ReviewPanel accounts={accounts} open={open} />
       <select className={input} aria-label="Compte personnel" value={chosen} onChange={e => choose(e.target.value)}>
         <option value="">Choisir un profil personnel</option>
-        {accounts.map(a => <option key={key(a)} value={key(a)}>{a.provider === 'codex' ? 'Codex' : 'Claude Code'} · {a.alias}</option>)}
+        {accounts.map(a => <option key={key(a)} value={key(a)}>{a.provider === 'codex' ? 'Codex' : 'Claude Code'} · {a.alias} · {a.identity || 'non connecté'}</option>)}
       </select>
       {account && <>
         <details><summary className="cursor-pointer text-emerald-300">Connexion ou retrait</summary>
@@ -86,6 +93,6 @@ export function PersonalAgents({ sessions, open }: {
       </>}
       {busy && <span role="status">En cours…</span>}
       {error && <span className="text-amber-300" role="alert">{error}</span>}
-    </fieldset>
+    </fieldset>}
   </details>
 }

@@ -73,6 +73,12 @@ NOT_A_LAUNCHER = re.compile(r"(backend|client|tmux|database|db|server)$", re.IGN
 #: Key = ``<path under src/>::<enclosing function>``. Keep the justification to
 #: one line; the test asserts every key is still a real launch site.
 OPERATOR_PATHS: Dict[str, str] = {
+    "cli_agent_orchestrator/api/main.py::launch_personal_account": (
+        "admin-only Web UI launch by the operator; the route takes no caller identity"
+    ),
+    "cli_agent_orchestrator/services/personal_review.py::turn": (
+        "steps of a review the operator started through an admin-only route; no agent asks for it"
+    ),
     "cli_agent_orchestrator/services/flow_service.py::execute_flow": (
         "scheduled flows are operator-authored and started only through /flows "
         "(HTTP or cron); no MCP tool reaches them"

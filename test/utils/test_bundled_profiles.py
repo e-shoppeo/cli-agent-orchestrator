@@ -23,6 +23,10 @@ BUNDLED_PROFILES = sorted(
 )
 
 
+# These agents work alone: without the CAO server they can neither delegate nor message.
+WITHOUT_CAO_SERVER = {"personal-reviewer", "personal-specialist"}
+
+
 def _load_bundled(name: str):
     text = (resources.files("cli_agent_orchestrator.agent_store") / f"{name}.md").read_text()
     return parse_agent_profile_text(text, name)
@@ -32,6 +36,9 @@ def _load_bundled(name: str):
 def test_bundled_profile_uses_console_script_mcp_command(name):
     """Bundled profiles must declare cao-mcp-server as the bare console script."""
     profile = _load_bundled(name)
+    if name in WITHOUT_CAO_SERVER:
+        assert not profile.mcpServers
+        return
     assert profile.mcpServers, f"{name} should declare a cao-mcp-server"
     entry = profile.mcpServers["cao-mcp-server"]
     assert (

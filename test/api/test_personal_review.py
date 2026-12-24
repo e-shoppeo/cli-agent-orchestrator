@@ -8,9 +8,10 @@ from fastapi import HTTPException
 
 from cli_agent_orchestrator.backends import registry
 from cli_agent_orchestrator.backends.tmux_backend import TmuxBackend
-from cli_agent_orchestrator.services import agent_step, terminal_service
-from cli_agent_orchestrator.services import personal_review as pr
+from cli_agent_orchestrator.services import agent_step
 from cli_agent_orchestrator.services import personal_credits as cr
+from cli_agent_orchestrator.services import personal_review as pr
+from cli_agent_orchestrator.services import terminal_service
 from cli_agent_orchestrator.services.personal_usage import record
 
 
@@ -45,8 +46,7 @@ def spec(tmp_path, monkeypatch):
     pr.git(root, "commit", "-qm", "init")
     monkeypatch.setattr(terminal_service, "get_working_directory", lambda _: str(root))
     return pr.Spec(
-        claude1="one",
-        claude2="two",
+        claudes=["one", "two"],
         codex="review",
         topic="shopify",
         tests="npm",
@@ -101,6 +101,81 @@ async def fake_run(spec, monkeypatch, mode):
     run = pr.runs[result["id"]]
     await run.worker
     return run, calls
+
+
+@pytest.mark.parametrize(
+    "claudes,expected",
+    [
+        (["a"], "aaaa"),
+        (["a", "b"], "abab"),
+        (["a", "b", "c"], "abca"),
+        (["a", "b", "c", "d"], "abcd"),
+        (["a", "b", "c", "d", "e"], "abcd"),
+    ],
+)
+def test_topics_spread_over_accounts(spec, claudes, expected):
+    picked = [
+        spec.model_copy(update={"claudes": claudes, "topic": topic}).developer
+        for topic in ("payments", "shopify", "routing", "cms")
+    ]
+    assert "".join(picked) == expected
+
+
+TREE = "a" * 40
+
+
+@pytest.mark.parametrize(
+    "raw,reason",
+    [
+        ('• {"tree":"%s","decision":"approve","reason":"ok"}', "ok"),
+        ('{"tree":"%s","decision":"approve","reason":"ok"}', "ok"),
+        ('• {"tree":"%s","decision":"approve","reason":"deux\n  lignes"}', "deux lignes"),
+        (
+            '• {"tree":"%s","decision":"approve","reason":"ok"}\n\n  Worked for 9s • 5:05 PM',
+            "ok",
+        ),
+        (
+            '• Je lis le diff.\n\n• {"tree":"%s","decision":"approve","reason":"ok"}',
+            "ok",
+        ),
+    ],
+)
+def test_verdict_from_terminal(raw, reason):
+    verdict = pr.parse_verdict(raw % TREE)
+    assert (verdict.tree, verdict.decision, verdict.reason) == (TREE, "approve", reason)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "yes",
+        '• {"tree":"x","decision":"approve","reason":"ok"}\n\n• En fait non.',
+        '• Exemple {"tree":"x","decision":"approve","reason":"ok"}',
+        '• {"tree":"x","decision":"maybe","reason":"ok"}',
+    ],
+)
+def test_verdict_refused(raw):
+    with pytest.raises(ValueError):
+        pr.parse_verdict(raw)
+
+
+@pytest.mark.asyncio
+async def test_slow_hook_commits_without_seeing_the_token(spec, monkeypatch):
+    monkeypatch.setattr(pr.git, "__kwdefaults__", {"timeout": 1})
+    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", "private")
+    run, _ = await fake_run(spec, monkeypatch, "ok")
+    hook = pr.Path(spec.directory) / ".git/hooks/pre-commit"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text('#!/bin/sh\nsleep 2\ntest -z "$CAO_AUTH_LOCAL_TOKEN"\n')
+    hook.chmod(0o755)
+    assert (await pr.commit(run.id))["phase"] == "committed"
+
+
+@pytest.mark.asyncio
+async def test_repeated_alias_refused(spec):
+    spec.claudes = ["one", "one"]
+    with pytest.raises(HTTPException):
+        await pr.start(spec, None)
 
 
 @pytest.mark.asyncio

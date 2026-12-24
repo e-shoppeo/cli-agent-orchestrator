@@ -373,9 +373,9 @@ See [personal accounts](../personal-accounts.md). The optional personal launch
 route uses a request-local configuration directory on tmux session creation.
 It does not modify the ordinary forwarded environment allowlist. Check with
 `pytest test/api/test_personal_accounts.py test/clients/test_tmux_client.py`.
-The CLI status exit code is not proof of identity or subscription billing.
+Two profiles signed in to the same subscription are refused at launch.
 
 The private review runner uses the built-in personal-reviewer profile with a
 read-only Codex config. The optional API mode invokes Claude print mode only
-when both profile meters report exhaustion. See [setup](../personal-accounts.md).
+when every selected profile meter reports exhaustion. See [setup](../personal-accounts.md).
 Run `pytest test/api/test_personal_review.py` for the offline tests.

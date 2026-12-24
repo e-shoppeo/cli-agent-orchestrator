@@ -1243,8 +1243,16 @@ class ClaudeCodeProvider(BaseProvider):
         # Unset all matching vars except CLAUDE_CODE_USE_*,
         # CLAUDE_CODE_SKIP_*_AUTH (needed for provider authentication:
         # Bedrock, Vertex AI, Foundry), and CLAUDE_CODE_EFFORT_LEVEL (user pref).
+        # A CLAUDE_CONFIG_DIR inside CAO's personal-accounts directory is kept: it
+        # selects the subscription of this session. Any other value is a leak.
+        from cli_agent_orchestrator.services import personal_accounts
+
+        accounts_root = re.sub(r"([][\\.*^$/])", r"\\\1", str(personal_accounts.ROOT))
+        names = shlex.quote(
+            rf"/^CLAUDE_CONFIG_DIR={accounts_root}\//d; s/^\(CLAUDE[A-Z_]*\)=.*/\1/p"
+        )
         unset_cmd = (
-            "unset $(env | sed -n 's/^\\(CLAUDE[A-Z_]*\\)=.*/\\1/p'"
+            f"unset $(env | sed -n {names}"
             " | grep -v -E 'CLAUDE_CODE_USE_(BEDROCK|VERTEX|FOUNDRY)"
             "|CLAUDE_CODE_SKIP_(BEDROCK|VERTEX|FOUNDRY)_AUTH"
             "|CLAUDE_CODE_EFFORT_LEVEL'"

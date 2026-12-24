@@ -71,7 +71,6 @@ from cli_agent_orchestrator.backends import TerminalBackendError, TerminalNotFou
 from cli_agent_orchestrator.backends.herdr_app_backend import HerdrAppBackend
 from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
 from cli_agent_orchestrator.backends.registry import get_backend
-from cli_agent_orchestrator.services import personal_accounts as personal, personal_review
 from cli_agent_orchestrator.cli.commands.agent_plugin import UNTRUSTED_CONTENT_WARNING
 from cli_agent_orchestrator.cli.commands.init import seed_default_skills
 from cli_agent_orchestrator.clients.database import (
@@ -187,6 +186,10 @@ from cli_agent_orchestrator.services import (
     flow_service,
     keep_service,
     manifest_freeze,
+)
+from cli_agent_orchestrator.services import personal_accounts as personal
+from cli_agent_orchestrator.services import (
+    personal_review,
     secret_gate,
     session_service,
     settings_service,
@@ -5188,7 +5191,9 @@ def _set_launch_note(response: Response, plan: LaunchPlan | None) -> None:
 
 
 @app.get("/personal-credits")
-def personal_credit_settings(_scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN))):
+def personal_credit_settings(
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_READ, SCOPE_WRITE, SCOPE_ADMIN))
+):
     return personal_review.credits.settings()
 
 
@@ -5203,7 +5208,9 @@ def activate_personal_meter(
     try:
         personal_review.credits.enable_meter(account.alias)
     except (ValueError, OSError, personal_review.credits.CreditStop):
-        raise HTTPException(409, "Configuration Claude incompatible ou barre de statut déjà configurée.")
+        raise HTTPException(
+            409, "Configuration Claude incompatible ou barre de statut déjà configurée."
+        )
     return personal_review.credits.settings()
 
 
@@ -5227,7 +5234,7 @@ async def start_personal_review(
 
 @app.get("/personal-reviews")
 async def personal_review_history(
-    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_READ, SCOPE_WRITE, SCOPE_ADMIN)),
 ):
     personal.guard()
     return [run.info() for run in reversed(personal_review.runs.values())]
@@ -5248,9 +5255,9 @@ async def stop_personal_review(
 
 @app.get("/personal-accounts")
 def list_personal_accounts(
-    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_READ, SCOPE_WRITE, SCOPE_ADMIN)),
 ):
-    return personal.registered()
+    return personal.overview()
 
 
 @app.post("/personal-accounts")
@@ -5273,8 +5280,6 @@ def forget_personal_account(
 @app.post("/personal-accounts/launch", response_model=Terminal, status_code=201)
 async def launch_personal_account(
     request: Request,
-    response: Response,
-    background_tasks: BackgroundTasks,
     spec: personal.Launch,
     _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
 ):
@@ -5299,11 +5304,22 @@ async def launch_personal_account(
     )
     with personal.selected(spec):
         await asyncio.to_thread(personal.require_login, spec)
-        return await create_session(
-            request, response, background_tasks, agent_profile="personal-specialist",
-            provider=spec.provider, session_name=name, working_directory=spec.directory,
-            body=CreateSessionBody(initial_message=message), _scopes=_scopes,
-        )
+        try:
+            return await session_service.create_session(
+                provider=spec.provider,
+                agent_profile="personal-specialist",
+                session_name=name,
+                working_directory=normalize_working_directory(spec.directory),
+                registry=get_plugin_registry(request),
+                initial_message=message,
+                spawn_primitive="operator_launch",
+            )
+        except HTTPException:
+            raise
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        except Exception as e:
+            raise HTTPException(500, f"Failed to create session: {e}")
 
 
 @app.post("/sessions", response_model=Terminal, status_code=status.HTTP_201_CREATED)

@@ -67,6 +67,14 @@ ADMIN_ONLY = {
     ("DELETE", "/memory"),
     ("DELETE", "/memory/{key}"),
     ("POST", "/workflows/plans/approve"),
+    # Personal accounts choose a subscription, spend API credit and create commits.
+    ("POST", "/personal-accounts"),
+    ("POST", "/personal-accounts/launch"),
+    ("DELETE", "/personal-accounts/{provider}/{alias}"),
+    ("POST", "/personal-credits/meter"),
+    ("POST", "/personal-reviews"),
+    ("POST", "/personal-reviews/{run_id}/stop"),
+    ("POST", "/personal-reviews/{run_id}/commit"),
 }
 
 # Mutating verbs that admit ``cao:read``: POST-with-body *reads*. The validate /

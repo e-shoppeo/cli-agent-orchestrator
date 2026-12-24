@@ -47,6 +47,8 @@ EXPECTED_SITES: Dict[str, str] = {
     "cli_agent_orchestrator/api/main.py::create_terminal_in_session": "3b/4a in-session create",
     "cli_agent_orchestrator/api/main.py::create_terminal_in_session_as_operator": "2 Add Agent",
     "cli_agent_orchestrator/api/main.py::run_step": "3a/3c/6b POST /terminals/run-step",
+    "cli_agent_orchestrator/api/main.py::launch_personal_account": "operator personal account",
+    "cli_agent_orchestrator/services/personal_review.py::turn": "operator personal review",
 }
 
 LAUNCH_FUNCTIONS = {"create_terminal", "run_agent_step", "create_session"}

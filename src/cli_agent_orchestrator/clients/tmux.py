@@ -1467,6 +1467,10 @@ class TmuxClient:
             if selected_home := current.get():
                 key, path = selected_home
                 environment[key] = path
+                # These agents never call CAO. Without the operator's bearer they cannot
+                # approve or commit their own work. Blank also hides a tmux-global copy.
+                environment["CAO_AUTH_LOCAL_TOKEN"] = ""
+                self.server.cmd("set-environment", "-g", "-u", "CAO_AUTH_LOCAL_TOKEN")
             environment["CAO_TERMINAL_ID"] = terminal_id
             environment["HISTFILE"] = "/dev/null"  # agent launch commands are noise
 

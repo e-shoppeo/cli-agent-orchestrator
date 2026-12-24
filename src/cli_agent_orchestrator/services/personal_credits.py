@@ -161,8 +161,8 @@ async def fallback(run, prompt):
     run.phase = "api"
     for slot in spec.connectors:
         run.check()
-        if not all(exhausted(a) for a in (spec.claude1, spec.claude2)):
-            raise CreditStop("Les deux quotas ne sont plus confirmés épuisés.")
+        if not all(exhausted(a) for a in spec.claudes):
+            raise CreditStop("Les quotas de tous les comptes ne sont plus confirmés épuisés.")
         run.connector = slot
         status = await invoke(
             spec,
@@ -181,8 +181,8 @@ async def fallback(run, prompt):
 def provision(slot):
     """Local only. No raw key in browser, shell arguments, history, or HTTP logs."""
     import getpass
-    import warnings
     import tempfile
+    import warnings
 
     if slot not in SLOTS or not sys.stdin.isatty():
         raise SystemExit("Use an interactive terminal and api-1, api-2 or api-3.")

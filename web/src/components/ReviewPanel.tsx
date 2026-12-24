@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type PersonalAccount, type ReviewRun, type CreditInfo } from '../api'
-import { suggestTopic, topics } from './reviewTopics'
+import { suggestTopic, topics, topicsFor, writerFor } from './reviewTopics'
 
 const control = 'w-full min-w-0 mt-1 p-2 rounded-lg border border-gray-700 bg-gray-950 text-gray-100'
 const button = 'rounded-lg bg-emerald-700 hover:bg-emerald-600 px-3 py-2 text-white disabled:opacity-50'
@@ -9,14 +9,14 @@ const phases: Record<string, string> = {
   reviewing: 'Relecture Codex', approved: 'Approuvé', stopped: 'Arrêté',
   committing: 'Commit en cours', committed: 'Commit local créé',
 }
-const labels = ['Claude 1 · PSP et routage', 'Claude 2 · Shopify et CMS', 'Codex · Relecture']
-const storageKey = 'cao.personal.roles.v1'
-function savedRoles(): string[] {
+const storageKey = 'cao.personal.roles.v2'
+interface Roles { off: string[]; codex: string }
+function savedRoles(): Roles {
   try {
-    const values = JSON.parse(localStorage.getItem(storageKey) || '[]')
-    if (Array.isArray(values) && values.length === 3 && values.every(v => typeof v === 'string')) return values
+    const v = JSON.parse(localStorage.getItem(storageKey) || '{}')
+    if (Array.isArray(v.off) && v.off.every((a: unknown) => typeof a === 'string') && typeof v.codex === 'string') return v
   } catch { /* Optional preferences */ }
-  return ['', '', '']
+  return { off: [], codex: '' }
 }
 
 export function ReviewPanel({ accounts, open }: {
@@ -37,10 +37,18 @@ export function ReviewPanel({ accounts, open }: {
   const [slots, setSlots] = useState<string[]>([])
   const [budget, setBudget] = useState(2)
   const specialty = topic || suggestTopic(task)
-  const [claude1, claude2, codex] = roles
-  const writer = ['payments','routing'].includes(specialty) ? claude1 : claude2
-  const options = (index: number) => accounts.filter(a => a.provider === (index === 2 ? 'codex' : 'claude_code'))
-  const configured = roles.every((v,i) => options(i).some(a => a.alias === v)) && claude1 !== claude2
+  // Every connected Claude account takes part unless it is switched off or a duplicate.
+  const usable = accounts.filter(a => a.provider === 'claude_code' && a.identity && !a.duplicate_of)
+  const claudes = usable.map(a => a.alias).filter(a => !roles.off.includes(a)).slice(0, 8)
+  const reviewers = accounts.filter(a => a.provider === 'codex' && a.identity && !a.duplicate_of)
+  const codex = (reviewers.find(a => a.alias === roles.codex) || reviewers[0])?.alias || ''
+  const writer = writerFor(claudes, specialty)
+  const configured = claudes.length > 0 && codex !== ''
+  function saveRoles(next: Roles) {
+    setRoles(next)
+    setResume('')
+    try { localStorage.setItem(storageKey, JSON.stringify(next)) } catch { /* Optional */ }
+  }
   const previous = jobs.filter(j => ['approved','committed'].includes(j.phase) && j.claude && j.developer === writer &&
     j.topic === specialty && j.directory === directory.trim())
   const active = jobs.some(j => j.active)
@@ -65,20 +73,17 @@ export function ReviewPanel({ accounts, open }: {
   return <details className="rounded-xl border border-emerald-900 bg-gray-900 p-4" onToggle={e => show(e.currentTarget.open)}>
     <summary className="cursor-pointer font-semibold text-emerald-300">Superviseur · Claude → tests → Codex</summary>
     <fieldset disabled={busy} className="grid gap-3 mt-4">
-      <div className="grid gap-3 lg:grid-cols-3">
-        {labels.map((label,i) => <label key={label}>{label}
-          <select className={control} value={roles[i]} onChange={e => {
-            const next = roles.map((v,k) => i === k ? e.target.value : v)
-            setRoles(next)
-            setResume('')
-            try { localStorage.setItem(storageKey,JSON.stringify(next)) } catch { /* Optional */ }
-          }}>
-            <option value="">Choisir un profil</option>
-            {options(i).map(a => <option key={a.alias}>{a.alias}</option>)}
+      <div className="grid gap-1">
+        {usable.map(a => <label key={a.alias}><input type="checkbox" checked={claudes.includes(a.alias)}
+          onChange={e => saveRoles({...roles, off: e.target.checked ? roles.off.filter(v => v !== a.alias) : [...roles.off, a.alias]})}/>
+          {' '}Claude · {a.alias} · {a.identity}{claudes.includes(a.alias) && ' · ' + (topicsFor(claudes, a.alias).join(', ') || 'en réserve')}</label>)}
+        {reviewers.length > 0 && <label>Codex · Relecture
+          <select className={control} value={codex} onChange={e => saveRoles({...roles, codex: e.target.value})}>
+            {reviewers.map(a => <option key={a.alias} value={a.alias}>{a.alias} · {a.identity}</option>)}
           </select>
-        </label>)}
+        </label>}
       </div>
-      {!configured && <p>Ajoutez et connectez deux profils Claude distincts et un profil Codex dans Mes comptes.</p>}
+      {!configured && <p>Ajoutez et connectez au moins un profil Claude et un profil Codex dans Mes comptes.</p>}
       <label>Tâche<textarea className={control} rows={3} value={task} maxLength={6000} onChange={e => setTask(e.target.value)}
         placeholder="Ajouter Google Pay au connecteur Stripe" /></label>
       <label>Racine du dépôt Git propre<input className={control} value={directory} onChange={e => setDirectory(e.target.value)} placeholder="/srv/projet"/></label>
@@ -101,7 +106,7 @@ export function ReviewPanel({ accounts, open }: {
         if (e.currentTarget.open) void act(async () => setCredit(await api.creditInfo()))
       }}>
         <summary className="cursor-pointer">Relais API facultatif · {slots.length ? slots.join(' → ') : 'désactivé'}</summary>
-        <p className="my-2">Uniquement si les deux compteurs indiquent 100 % avant un passage. Les clés d’une même organisation partagent le même solde. Vérifiez la facturation avant activation.</p>
+        <p className="my-2">Uniquement si tous les compteurs indiquent 100 % avant un passage. Les clés d’une même organisation partagent le même solde. Vérifiez la facturation avant activation.</p>
         {credit && <>
           {credit.claude.map(a => <div key={a.alias} className="my-2 flex flex-wrap gap-3">
             <span>{a.alias} · {a.exhausted ? 'limite atteinte' : 'disponible ou inconnu'}</span>
@@ -117,7 +122,7 @@ export function ReviewPanel({ accounts, open }: {
       <p>Trois passages maximum. Les tests exécutent du code local. Utilisez un dépôt de confiance. Commit sur demande, aucun push.</p>
       <button type="button" className={button} disabled={!configured || !specialty || !directory.startsWith('/') || !task.trim() || !tests}
         onClick={() => act(async () => {
-          const job = await api.startReview({claude1,claude2,codex,directory,topic:specialty,tests,task,
+          const job = await api.startReview({claudes,codex,directory,topic:specialty,tests,task,
             resume: previous.find(j => j.id === resume)?.id || null, connectors: slots, budget})
           setJobs(old => [job,...old.filter(j => j.id !== job.id)])
           setTask(''); setResume(''); setSlots([])

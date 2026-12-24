@@ -282,10 +282,15 @@ export interface ReviewRun {
   detail: string; tree: string; connector: string; developer: string; reviewer: string
   directory: string; topic: string; active: boolean
 }
+/** Slightly above COMMIT_TIMEOUT in personal_review.py: Git hooks may run linters or tests. */
+const COMMIT_BUDGET_MS = 610_000
 export interface CreditInfo {
   slots: string[]; directory: string; claude: { alias: string; exhausted: boolean }[]
 }
-export interface PersonalAccount { alias: string; provider: string; login: string }
+export interface PersonalAccount {
+  alias: string; provider: string; login: string
+  identity?: string; plan?: string; duplicate_of?: string
+}
 
 export interface Session {
   id: string
@@ -1218,12 +1223,14 @@ export const api = {
     fetchJSON<DirectoryListing>(`/fs/dirs${path ? `?path=${encodeURIComponent(path)}` : ''}`),
 
   personalReviews: () => fetchJSON<ReviewRun[]>('/personal-reviews'),
-  startReview: (spec: {claude1: string; claude2: string; codex: string; task: string; topic: string;
+  startReview: (spec: {claudes: string[]; codex: string; task: string; topic: string;
     directory: string; tests: string; resume: string | null; connectors: string[]; budget: number}) =>
     fetchJSON<ReviewRun>('/personal-reviews', {method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(spec), timeoutMs: 60000}),
   reviewAction: (id: string, action: 'stop' | 'commit') =>
-    fetchJSON<ReviewRun>('/personal-reviews/' + encodeURIComponent(id) + '/' + action, {method: 'POST'}),
+    fetchJSON<ReviewRun>('/personal-reviews/' + encodeURIComponent(id) + '/' + action, {
+      method: 'POST', timeoutMs: action === 'commit' ? COMMIT_BUDGET_MS : undefined,
+    }),
   creditInfo: () => fetchJSON<CreditInfo>('/personal-credits'),
   setupMeter: (alias: string) => fetchJSON<CreditInfo>('/personal-credits/meter', {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({provider: 'claude_code', alias}),
