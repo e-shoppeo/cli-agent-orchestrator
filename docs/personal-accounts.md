@@ -1,4 +1,4 @@
-# Profils personnels sur une machine Linux commune
+# Supervision personnelle sur Linux
 
 Cette extension expérimentale concerne le panneau Agents de CAO Web. Elle
 n'installe aucun fournisseur et ne crée aucun abonnement.
@@ -6,9 +6,7 @@ n'installe aucun fournisseur et ne crée aucun abonnement.
 ## Installation
 
 1. Installer le projet depuis les sources selon le README, avec tmux et les CLI
-   Claude Code et Codex. Pour appliquer le correctif sur un clone propre de
-   f0b72c9b7f5f1d471de81e4080b96cea7fb879be, utiliser
-   `git apply /chemin/cao-profils.patch` à la racine avant la compilation.
+   Claude Code et Codex. Partir de la branche main du fork.
    Reconstruire le web avec `cd web && npm ci && npm run build`. Utiliser le
    serveur de cette copie et le client web recompilé.
 2. Prévoir un compte Linux non privilégié et une instance privée par développeur.
@@ -53,3 +51,95 @@ Le code et les messages traités par les CLI restent soumis aux fournisseurs.
 Masquer garde les données sur disque. Pour révoquer un accès, arrêter les
 sessions, déconnecter le CLI avec la même variable de profil, révoquer les
 accès chez le fournisseur et retirer les accès Linux, Git et réseau concernés.
+
+## Superviseur personnel
+
+Pour un seul opérateur, lancer **une seule instance CAO** avec un seul
+jeton local. Ouvrir Agents → Mes comptes Claude et Codex. Créer deux alias
+Claude Code et un alias Codex. Après chaque ajout, suivre « Connexion ou
+retrait » avec le CLI officiel. Vérifier les trois identités dans leurs CLI.
+Un alias différent ne prouve pas qu'un autre abonnement est connecté.
+
+Dans **Superviseur**, choisir les trois alias. Le navigateur mémorise uniquement
+ces préférences de rôle. Les mots-clés proposent le sujet, modifiable avant
+lancement. Le serveur affecte les connecteurs PSP et le routage à Claude 1,
+Shopify et le CMS à Claude 2. Un seul Claude développe par tâche. Le superviseur
+est un programme Python, sans appel de modèle pour router ou vérifier les étapes.
+
+1. Saisir la tâche, la racine absolue d'un dépôt Git propre sur une branche
+   et une commande de test. Utiliser une copie de travail de confiance sans
+   données de production. Les tests exécutent du code local sous votre identité.
+2. Le développeur prépare les modifications dans l'index. Accepter les demandes
+   de permission nécessaires dans le terminal. La supervision refuse les
+   fichiers hors index. Le bouton d'arrêt bloque les étapes suivantes mais
+   ne tue pas une commande en cours. Vérifier les terminaux après un arrêt.
+3. Les tests doivent réussir pour lancer la revue. Codex reçoit la tâche et
+   examine le diff indexé avec un profil en lecture seule. Il doit rendre une
+   décision JSON liée à la version testée. Une demande de révision retourne
+   dans la même session Claude. Trois passages au total, tests échoués compris.
+4. Après approbation, relire le diff puis cliquer sur **Créer le commit local**.
+   Le serveur vérifie la branche, HEAD et l'index et appelle git commit.
+   Aucun push. Ne pas modifier le dépôt en parallèle. Les hooks Git restent
+   actifs. Un hook qui modifie le commit est signalé après sa création.
+5. Pour une nouvelle tâche dans le même dépôt, le même sujet et le même
+   profil, choisir une session Claude encore ouverte après validation.
+   Le contexte Codex repart à neuf pour chaque tâche. Les cycles sont en
+   mémoire (40 maximum, un processus serveur). Un redémarrage perd ce suivi.
+   Les terminaux tmux peuvent subsister et se ferment depuis Agents.
+
+## Relais facultatif vers les crédits API
+
+Les [crédits mensuels](https://support.claude.com/en/articles/17154008)
+sont associés à l'organisation Console liée à chaque plan. Les clés d'une
+organisation partagent son solde. Ne configurer qu'une clé par organisation
+dont vous êtes autorisé à utiliser les crédits. Vérifier les conditions, le
+solde, la facturation et les limites dans la Console. Pour éviter des frais,
+ne pas activer les recharges automatiques, ne pas avoir d'autres crédits
+payants ni de facturation sur facture. Désactiver aussi l'utilisation
+supplémentaire payante des abonnements si elle ne doit pas servir.
+
+Les secrets se configurent **dans un terminal privé** du même utilisateur,
+avec le même CAO_HOME_DIR et le Python du serveur. Chaque commande remplace le
+contenu de son emplacement. La saisie est masquée. Ne jamais mettre une clé
+dans Git, dans le chat ou dans le nom du profil.
+
+```bash
+uv run python -m cli_agent_orchestrator.services.personal_credits api-1
+# Facultatif, pour une autre organisation
+uv run python -m cli_agent_orchestrator.services.personal_credits api-2
+uv run python -m cli_agent_orchestrator.services.personal_credits api-3
+```
+
+Le dossier personal-api est privé (700) et les fichiers sont en clair (600).
+Les programmes qui s'exécutent sous le même utilisateur peuvent les lire.
+Utiliser uniquement sur un hôte privé avec du code et des agents de confiance.
+Révoquer la clé chez Anthropic et retirer le fichier pour supprimer un accès.
+
+Dans le volet Relais API, installer le compteur sur chacun des deux profils
+Claude et redémarrer les sessions. Cela ajoute une commande statusLine dans
+chaque settings.json sans écraser une barre déjà configurée. Si une barre
+existe, conserver la configuration existante et laisser le relais désactivé
+ou intégrer manuellement le script personal_usage.py à cette barre en lui
+passant le répertoire du profil en argument et les mêmes données JSON sur
+l'entrée standard. Le compteur ne conserve que les pourcentages, les dates de
+réinitialisation et l'heure du relevé. Ces données peuvent être absentes,
+arrondies ou en retard. Ce sont des indications locales, pas un relevé de
+facturation. Le CLI doit avoir reçu une réponse pour alimenter le compteur.
+
+Cocher les connecteurs dans l'ordre souhaité pour cette tâche. **Avant chaque
+passage de développement**, si les deux profils signalent 100 % sur une fenêtre
+encore active, le logiciel propose le travail à Sonnet par claude -p avec la
+clé choisie. Sans ce double signal, le profil interactif sélectionné reste
+utilisé. Il n'y a pas de migration en pleine réponse, ni de copie de l'historique
+privé. Si le quota s'épuise en cours de tâche, il peut être nécessaire de
+vérifier le travail partiel et de relancer. Le mode API travaille sur les fichiers
+suivis et laisse les nouveaux fichiers à examiner manuellement. Il n'a pas
+d'outil shell. Les demandes API utilisent des répertoires de configuration
+temporaires et un budget estimatif de 2 USD par invocation par défaut.
+Le [plafond du CLI](https://code.claude.com/docs/en/cli-reference) est une
+estimation qui peut être dépassée. Il ne garantit pas la gratuité.
+
+Le relais ne poursuit vers la clé suivante que sur un refus explicite de
+solde insuffisant reconnu avec coût nul. Après une erreur de débit, de budget,
+de réseau ou une réponse inconnue, il s'arrête. Les limites des services
+s'appliquent. Aucun relais API pour Codex.

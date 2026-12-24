@@ -71,7 +71,7 @@ from cli_agent_orchestrator.backends import TerminalBackendError, TerminalNotFou
 from cli_agent_orchestrator.backends.herdr_app_backend import HerdrAppBackend
 from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
 from cli_agent_orchestrator.backends.registry import get_backend
-from cli_agent_orchestrator.services import personal_accounts as personal
+from cli_agent_orchestrator.services import personal_accounts as personal, personal_review
 from cli_agent_orchestrator.cli.commands.agent_plugin import UNTRUSTED_CONTENT_WARNING
 from cli_agent_orchestrator.cli.commands.init import seed_default_skills
 from cli_agent_orchestrator.clients.database import (
@@ -5185,6 +5185,65 @@ def _set_launch_note(response: Response, plan: LaunchPlan | None) -> None:
                 response.headers[DECISION_RESPONSE_HEADER] = note
         except Exception:
             logger.warning("Decision response header could not be built", exc_info=True)
+
+
+@app.get("/personal-credits")
+def personal_credit_settings(_scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN))):
+    return personal_review.credits.settings()
+
+
+@app.post("/personal-credits/meter")
+def activate_personal_meter(
+    account: personal.Account,
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+):
+    personal.guard()
+    if account.provider != "claude_code":
+        raise HTTPException(400, "Claude uniquement")
+    try:
+        personal_review.credits.enable_meter(account.alias)
+    except (ValueError, OSError, personal_review.credits.CreditStop):
+        raise HTTPException(409, "Configuration Claude incompatible ou barre de statut déjà configurée.")
+    return personal_review.credits.settings()
+
+
+@app.post("/personal-reviews/{run_id}/commit")
+async def commit_personal_review(
+    run_id: str,
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+):
+    personal.guard()
+    return await personal_review.commit(run_id)
+
+
+@app.post("/personal-reviews", status_code=202)
+async def start_personal_review(
+    request: Request,
+    body: personal_review.Spec,
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+):
+    return await personal_review.start(body, get_plugin_registry(request))
+
+
+@app.get("/personal-reviews")
+async def personal_review_history(
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+):
+    personal.guard()
+    return [run.info() for run in reversed(personal_review.runs.values())]
+
+
+@app.post("/personal-reviews/{run_id}/stop")
+async def stop_personal_review(
+    run_id: str,
+    _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
+):
+    personal.guard()
+    run = personal_review.runs.get(run_id)
+    if not run:
+        raise HTTPException(404, "Cycle introuvable")
+    run.stopped.set()
+    return run.info()
 
 
 @app.get("/personal-accounts")

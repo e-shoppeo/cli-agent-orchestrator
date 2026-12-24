@@ -1,18 +1,10 @@
 import { useState } from 'react'
 import { api, type PersonalAccount, type Session } from '../api'
 
-const topics = { payments: 'Connecteurs PSP', routing: 'Routage des MID', shopify: 'Thèmes Shopify', cms: 'CMS' }
+import { topics, suggestTopic } from './reviewTopics'
+import { ReviewPanel } from './ReviewPanel'
+export { suggestTopic } from './reviewTopics'
 type Topic = keyof typeof topics
-export function suggestTopic(text: string): Topic | '' {
-  const rules: Record<Topic, RegExp> = {
-    payments: /\b(stripe|psp|hipay|truevo|google pay|apple pay|paypal)\b/i,
-    routing: /\b(routage|routing|mids?)\b/i,
-    shopify: /\b(shopify|liquid)\b/i,
-    cms: /\bcms\b/i,
-  }
-  const matches = (Object.keys(rules) as Topic[]).filter(k => rules[k].test(text))
-  return matches.length === 1 ? matches[0] : ''
-}
 const key = (a: PersonalAccount) => a.provider + '.' + a.alias
 const input = 'rounded-lg bg-gray-950 border border-gray-700 px-3 py-2 min-w-0 text-gray-100'
 const button = 'rounded-lg bg-emerald-700 hover:bg-emerald-600 px-3 py-2 text-white disabled:opacity-50'
@@ -58,6 +50,7 @@ export function PersonalAgents({ sessions, open }: {
           setAlias('')
         })}>Ajouter</button>
       </div>
+      <ReviewPanel accounts={accounts} open={open} />
       <select className={input} aria-label="Compte personnel" value={chosen} onChange={e => choose(e.target.value)}>
         <option value="">Choisir un profil personnel</option>
         {accounts.map(a => <option key={key(a)} value={key(a)}>{a.provider === 'codex' ? 'Codex' : 'Claude Code'} · {a.alias}</option>)}

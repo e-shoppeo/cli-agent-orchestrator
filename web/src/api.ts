@@ -277,6 +277,14 @@ export async function createBudgetMs(): Promise<number> {
   return read
 }
 
+export interface ReviewRun {
+  id: string; phase: string; cycle: number; claude: string | null; codex: string | null
+  detail: string; tree: string; connector: string; developer: string; reviewer: string
+  directory: string; topic: string; active: boolean
+}
+export interface CreditInfo {
+  slots: string[]; directory: string; claude: { alias: string; exhausted: boolean }[]
+}
 export interface PersonalAccount { alias: string; provider: string; login: string }
 
 export interface Session {
@@ -1209,6 +1217,17 @@ export const api = {
   listDirs: (path?: string) =>
     fetchJSON<DirectoryListing>(`/fs/dirs${path ? `?path=${encodeURIComponent(path)}` : ''}`),
 
+  personalReviews: () => fetchJSON<ReviewRun[]>('/personal-reviews'),
+  startReview: (spec: {claude1: string; claude2: string; codex: string; task: string; topic: string;
+    directory: string; tests: string; resume: string | null; connectors: string[]; budget: number}) =>
+    fetchJSON<ReviewRun>('/personal-reviews', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(spec), timeoutMs: 60000}),
+  reviewAction: (id: string, action: 'stop' | 'commit') =>
+    fetchJSON<ReviewRun>('/personal-reviews/' + encodeURIComponent(id) + '/' + action, {method: 'POST'}),
+  creditInfo: () => fetchJSON<CreditInfo>('/personal-credits'),
+  setupMeter: (alias: string) => fetchJSON<CreditInfo>('/personal-credits/meter', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({provider: 'claude_code', alias}),
+  }),
   personalAccounts: () => fetchJSON<PersonalAccount[]>('/personal-accounts'),
   registerPersonal: (provider: string, alias: string) => fetchJSON<PersonalAccount>('/personal-accounts', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider, alias }),

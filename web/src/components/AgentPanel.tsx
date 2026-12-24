@@ -247,7 +247,7 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
       <PersonalAgents sessions={sessions} open={async (name, id, provider) => {
         await fetchSessions()
         await selectSession(name)
-        openTerminal(id, provider, 'personal-specialist')
+        openTerminal(id, provider)
       }} />
       {/* Sessions List */}
       <div className="bg-gray-800/60 border border-gray-700/50 rounded-xl p-5">

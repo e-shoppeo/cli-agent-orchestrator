@@ -113,3 +113,7 @@ Open Agents → Mes comptes Claude et Codex. See [setup](../personal-accounts.md
 Run `npm test -- PersonalAgents` in web/. Suggestions are local. Selecting
 an existing terminal opens it without submitting a new task. The phone-specific
 view does not gain a separate account selector.
+
+Under personal accounts, Superviseur maps two Claude profiles and one Codex
+reviewer to the private review service. Run `npm test -- ReviewPanel PersonalAgents`
+in web/. The API connector list contains slot names only.
