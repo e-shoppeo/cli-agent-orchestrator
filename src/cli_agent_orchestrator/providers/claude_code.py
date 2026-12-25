@@ -1770,6 +1770,9 @@ class ClaudeCodeProvider(BaseProvider):
                     or "No, exit" not in clean_output
                 )
                 if not yes_selected:
+                    # A dialog that has just been drawn misses the key, and Enter would
+                    # then quit on "No, exit" (seen on 2.1.358).
+                    await asyncio.sleep(1.5)
                     status_monitor.notify_input_sent(self.terminal_id)
                     await asyncio.to_thread(
                         get_backend().send_special_key,
