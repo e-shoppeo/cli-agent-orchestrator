@@ -11,7 +11,6 @@ manager itself starts a new conversation, in the same terminal, from the shared 
 import asyncio
 import json
 import logging
-import os
 import re
 import shlex
 import subprocess
@@ -25,7 +24,7 @@ from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 from cli_agent_orchestrator.models.inbox import OrchestrationType
-from cli_agent_orchestrator.security.auth import is_local_token_mode
+from cli_agent_orchestrator.security.auth import is_personal_mode
 from cli_agent_orchestrator.services import personal_accounts as pa
 from cli_agent_orchestrator.services import personal_credits
 
@@ -63,7 +62,7 @@ _known: tuple[float, list] = (0.0, [])
 
 
 def enabled():
-    return os.getenv("CAO_PERSONAL_ACCOUNTS") == "1" and is_local_token_mode()
+    return is_personal_mode()
 
 
 def forget():

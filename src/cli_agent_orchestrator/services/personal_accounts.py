@@ -17,7 +17,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from cli_agent_orchestrator.constants import CAO_HOME_DIR
-from cli_agent_orchestrator.security.auth import is_local_token_mode
+from cli_agent_orchestrator.security.auth import is_personal_mode
 
 ROOT = CAO_HOME_DIR / "personal-accounts"
 NAMES = {"claude_code": "CLAUDE_CONFIG_DIR", "codex": "CODEX_HOME"}
@@ -44,8 +44,8 @@ class Launch(Account):
 
 
 def guard():
-    if os.getenv("CAO_PERSONAL_ACCOUNTS") != "1" or not is_local_token_mode():
-        raise HTTPException(403, "Requires private local-token mode and CAO_PERSONAL_ACCOUNTS=1")
+    if not is_personal_mode():
+        raise HTTPException(403, "Requires CAO_PERSONAL_ACCOUNTS=1 and a private token or CAO_PERSONAL_WITHOUT_TOKEN=1")
 
 
 def private(path: Path, create=False):

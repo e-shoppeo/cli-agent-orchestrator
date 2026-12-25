@@ -118,6 +118,20 @@ def is_local_token_mode() -> bool:
     return not is_idp_configured() and bool(_local_token())
 
 
+def is_personal_mode() -> bool:
+    """Return whether this server runs its owner's personal accounts.
+
+    It needs the private local token, or ``CAO_PERSONAL_WITHOUT_TOKEN=1``: the
+    owner's explicit choice to leave the API open to whoever can reach it.
+    """
+
+    if os.getenv("CAO_PERSONAL_ACCOUNTS") != "1":
+        return False
+    if is_auth_enabled():
+        return is_local_token_mode()
+    return os.getenv("CAO_PERSONAL_WITHOUT_TOKEN") == "1"
+
+
 def is_auth_enabled() -> bool:
     """Return whether the auth layer is active.
 

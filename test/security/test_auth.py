@@ -536,6 +536,32 @@ def test_local_token_alone_enables_auth(monkeypatch):
     assert auth.get_authorization_servers() == []
 
 
+@pytest.mark.parametrize(
+    "variables, expected",
+    [
+        ({}, False),
+        ({"CAO_PERSONAL_WITHOUT_TOKEN": "1"}, False),
+        ({"CAO_PERSONAL_ACCOUNTS": "1"}, False),
+        ({"CAO_PERSONAL_ACCOUNTS": "1", "CAO_AUTH_LOCAL_TOKEN": LOCAL_TOKEN}, True),
+        ({"CAO_PERSONAL_ACCOUNTS": "1", "CAO_PERSONAL_WITHOUT_TOKEN": "1"}, True),
+        (
+            {
+                "CAO_PERSONAL_ACCOUNTS": "1",
+                "CAO_PERSONAL_WITHOUT_TOKEN": "1",
+                "CAO_AUTH_JWKS_URI": "https://idp/jwks",
+            },
+            False,
+        ),
+    ],
+)
+def test_personal_mode_needs_the_token_or_an_explicit_choice(monkeypatch, variables, expected):
+    for name in ("CAO_PERSONAL_ACCOUNTS", "CAO_PERSONAL_WITHOUT_TOKEN", "CAO_AUTH_LOCAL_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in variables.items():
+        monkeypatch.setenv(name, value)
+    assert auth.is_personal_mode() is expected
+
+
 def test_local_token_whitespace_only_stays_disabled(monkeypatch):
     """A blank value is 'unset': the default-off posture must not flip on a stray space."""
     monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", "   ")

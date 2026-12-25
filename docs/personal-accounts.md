@@ -21,6 +21,9 @@ n'installe aucun fournisseur et ne crée aucun abonnement.
    Le jeton donne le contrôle complet de l'instance. Ne jamais le partager.
    CAO ne le transmet pas aux agents personnels. Un programme du même utilisateur
    Linux peut toutefois le retrouver : refuser toute commande qui le cherche.
+   Pour s'en passer, commenter `CAO_AUTH_LOCAL_TOKEN` et définir
+   `CAO_PERSONAL_WITHOUT_TOKEN=1` : quiconque atteint l'adresse contrôle alors
+   l'instance, y compris les agents et tout autre utilisateur de la machine.
 4. Dans Agents, ouvrir « Mes comptes Claude et Codex », choisir le fournisseur
    et ajouter un alias. Exécuter la commande proposée dans un terminal privé
    du même utilisateur Linux. Pour Codex, l'autorisation par appareil doit être
